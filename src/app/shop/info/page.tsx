@@ -10,8 +10,11 @@ import {
   type ShopBranch,
   type ShopContact,
 } from "@/lib/shop/shop.server";
+import { daysText, slotsText } from "@/lib/shop/format";
 import { shopMetadata, shopViewport } from "../meta";
-import "../shop.css";
+import { Band, Logo } from "../Brand";
+import { kanit } from "../fonts";
+import "../storefront.css";
 
 export const metadata: Metadata = {
   ...shopMetadata,
@@ -26,23 +29,6 @@ type Props = { searchParams: Promise<{ from?: string }> };
 type MenuRow = { name: string; description: string; price: number; points: number; redeemable: boolean; available: boolean };
 
 const UPDATED = "15 พฤศจิกายน 2569";
-const DAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
-
-/** [1,2,3,4,5] → "จันทร์-ศุกร์" · [6,0] → "เสาร์-อาทิตย์" (เริ่มนับจากวันจันทร์) */
-function daysText(days: number[]): string {
-  const order = [...new Set(days)].map((d) => (d + 6) % 7).sort((a, b) => a - b);
-  if (!order.length) return "ยังไม่ระบุวัน";
-  if (order.length === 7) return "ทุกวัน";
-  const name = (i: number) => DAY_NAMES[(i + 1) % 7];
-  const inRow = order.every((d, i) => i === 0 || d === order[i - 1] + 1);
-  if (inRow && order.length > 2) return `${name(order[0])}-${name(order[order.length - 1])}`;
-  return order.map(name).join(inRow ? "-" : ", ");
-}
-
-function slotsText(slots: string[]): string {
-  if (!slots.length) return "";
-  return slots.length === 1 ? slots[0] : `${slots[0]}-${slots[slots.length - 1]}`;
-}
 
 /** "@463zgiwx" → ลิงก์เพิ่มเพื่อนในไลน์ */
 function lineUrl(id: string): string {
@@ -92,15 +78,27 @@ export default async function ShopInfoPage({ searchParams }: Props) {
   const banks = gateway && enabledBanks().length > 0;
 
   return (
-    <main id="main-content" className="shop-app">
-      <div className="shop-wrap shop-doc">
-        <a className="shop-link shop-back" href={back ? `/shop/${back.slug}` : "/shop"}>
+    <main id="main-content" className={`sf ${kanit.variable}`}>
+      <header className="sf-hero is-compact">
+        <div className="sf-bands">
+          <Band which="top" />
+          <Band which="bottom" />
+        </div>
+        <div className="sf-hero-in is-solo">
+          <h1 className="sf-title">
+            <span className="sf-sr">{shopName} · ข้อมูลร้านและนโยบาย</span>
+            <Logo />
+          </h1>
+        </div>
+      </header>
+      <div className="sf-doc">
+        <a className="shop-back" href={back ? `/shop/${back.slug}` : "/shop"}>
           ← กลับไปหน้าสั่งอาหาร{back ? ` สาขา${back.name}` : ""}
         </a>
-        <header className="shop-head">
-          <h1>{shopName}</h1>
-          <p className="shop-sub">ข้อมูลร้านและนโยบาย · ปรับปรุงล่าสุด {UPDATED}</p>
-        </header>
+        <div className="sf-doc-head">
+          <h2>ข้อมูลร้านและนโยบาย</h2>
+          <p className="shop-sub">ปรับปรุงล่าสุด {UPDATED}</p>
+        </div>
 
         <section className="shop-section" aria-labelledby="about">
           <h2 id="about">เกี่ยวกับร้าน</h2>

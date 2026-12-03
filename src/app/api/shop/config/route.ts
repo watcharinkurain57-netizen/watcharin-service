@@ -43,6 +43,10 @@ export async function GET(req: Request) {
           name: b.name,
           pickupNote: b.pickup_note,
           delivery: b.delivery === true,
+          // หน้าเลือกสาขาบอกวันและช่วงเวลารับของ/ส่งของของแต่ละสาขา
+          days: b.open_days,
+          slots: b.pickup_slots,
+          cutoff: cutoffText(b),
         })),
       },
       NO_STORE,
