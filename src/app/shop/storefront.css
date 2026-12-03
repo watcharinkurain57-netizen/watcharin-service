@@ -1,0 +1,476 @@
+/* หน้าร้าน /shop, /shop/<สาขา>, /shop/info — สีและฟอนต์ตามคู่มือแบรนด์ "แซลดอง กุ้งแช่"
+   พื้นครีม ตัวหนังสือเขียวเข้ม ลายภาพวาดแซลมอน-กุ้ง ปุ่มหลักสีเขียวเข้มแบบปุ่ม "สั่งอาหาร" ในเมนูไลน์
+   ทุกคลาสขึ้นต้น sf- อยู่ใต้ .sf ไม่ชนกับหลังบ้าน (shop.css + admin.css ยังใช้ของเดิม)
+   สว่างเสมอ ไม่ตามโหมดมืด: เปิดจากไลน์เป็นหลัก และรูปอาหารดูน่ากินบนพื้นครีม */
+
+.sf {
+  --teal: #144844;
+  --teal-deep: #0e3633;
+  --salmon: #e26a42;
+  /* ส้มแซลมอนที่เข้มพอให้อ่านเป็นตัวหนังสือบนพื้นครีม (5:1) */
+  --salmon-ink: #b8461f;
+  /* พื้นป้ายส้มที่ตัวหนังสือขาวอ่านได้ */
+  --salmon-pill: #c4532e;
+  --peach: #faaa87;
+  --cream: #fbf8f0;
+  --paper: #fffdf8;
+  --mint: #a8ccba;
+  --mint-soft: #e4efe9;
+  --ink: #17302d;
+  --muted: #586965;
+  --line: #e7e0cf;
+  --ease-out: cubic-bezier(.2, .8, .3, 1);
+  --ease-spring: cubic-bezier(.3, 1.35, .5, 1);
+
+  color-scheme: light;
+  min-height: 100dvh;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-kanit), var(--font-ibm-thai), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+/* body ถูกทาสีเข้มไว้ที่ layout — ทาทับไม่ให้เห็นแถบดำตอนดึงจอเกินขอบบนมือถือ */
+body:has(.sf) { background: #fbf8f0; }
+.sf *, .sf *::before, .sf *::after { box-sizing: border-box; }
+.sf :focus-visible { outline: 3px solid var(--salmon); outline-offset: 2px; border-radius: 6px; }
+.sf a { color: inherit; }
+.sf-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.sf h1, .sf h2, .sf h3, .sf p { margin: 0; }
+.sf-h2 { font-size: 1.2rem; font-weight: 600; color: var(--teal); line-height: 1.3; }
+
+/* ---------- หัวหน้า: ลายภาพวาด + โลโก้ + ใบแจ้งรอบรับของ ---------- */
+.sf-hero { position: relative; }
+.sf-band {
+  display: block; width: 100%; height: auto;
+  max-height: 260px; object-fit: cover; object-position: 50% 62%;
+}
+/* แถบลายหัวหน้า: มือถือใช้แถบบนแถบเดียว · จอคอมต่อแถบบน+แถบล่างเป็นแถวยาว ไม่ต้องขยายภาพจนแตก */
+.sf-bands { display: flex; justify-content: center; overflow: hidden; }
+.sf-bands .sf-band.is-bottom { display: none; }
+.sf-hero-in {
+  width: 100%; max-width: 1180px; margin: 0 auto;
+  padding: 0 16px;
+  display: grid; justify-items: center; gap: 14px;
+}
+.sf-title { width: min(74vw, 360px); margin-top: -2px; line-height: 0; }
+.sf-logo { position: relative; display: block; width: 100%; aspect-ratio: 1100 / 602; }
+.sf-logo img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sf-spark { position: absolute; display: block; height: auto; fill: var(--salmon); overflow: visible; }
+.sf-lede { max-width: 32ch; text-align: center; color: var(--muted); font-size: 1rem; text-wrap: balance; }
+.sf-loading { color: var(--muted); padding: 8px 0 48px; }
+.sf-loading.is-error { color: var(--salmon-ink); font-weight: 500; }
+
+/* ใบแจ้งรอบรับของ — บล็อกเขียวแบบปุ่ม "สั่งอาหาร" ในเมนูไลน์ */
+.sf-slip {
+  width: 100%; max-width: 560px;
+  background: var(--teal); color: var(--cream);
+  border-radius: 22px; padding: 16px 18px 18px;
+  display: grid; gap: 8px;
+  box-shadow: 0 14px 30px -18px rgb(14 54 51 / .55);
+}
+.sf-slip-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sf-slip-branch { font-weight: 600; font-size: 1.05rem; }
+.sf-when { display: grid; line-height: 1.2; }
+.sf-when small { font-size: .9rem; color: var(--mint); }
+.sf-when span { font-size: clamp(1.55rem, 6.4vw, 2rem); font-weight: 600; color: var(--peach); letter-spacing: -.005em; }
+.sf-when.is-closed span { font-size: 1.2rem; color: var(--peach); }
+.sf-cut {
+  justify-self: start;
+  background: var(--salmon-pill); color: #fff;
+  border-radius: 999px; padding: 4px 14px;
+  font-size: .9rem; font-weight: 500;
+}
+.sf-slip-foot { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .9rem; color: var(--mint); padding-top: 2px; }
+.sf-slip-foot a { color: var(--cream); font-weight: 500; text-underline-offset: 3px; }
+.sf-social { color: var(--cream); }
+
+/* ป้ายรับเอง / ส่งถึงที่ */
+.sf-mode {
+  display: inline-block; border-radius: 999px; padding: 2px 10px;
+  font-size: .82rem; font-weight: 500;
+  border: 1.5px solid var(--mint); color: var(--teal); background: var(--mint-soft);
+}
+.sf-mode.is-delivery { border-color: var(--peach); background: #fdeee6; color: var(--salmon-ink); }
+.sf-mode.is-on-teal { background: transparent; color: var(--mint); }
+.sf-mode.is-on-teal.is-delivery { color: var(--peach); border-color: var(--peach); }
+
+/* หน้าจ่ายเงิน/เสร็จ: หัวเตี้ยลง ให้ QR ขึ้นมาใกล้ ๆ */
+.sf-hero.is-compact .sf-bands .sf-band { max-height: 96px; }
+.sf-hero.is-compact .sf-title { width: min(48vw, 220px); }
+
+/* ---------- เนื้อหา: เมนู + ออร์เดอร์ ---------- */
+.sf-body { width: 100%; max-width: 1180px; margin: 0 auto; padding: 28px 16px 0; display: grid; gap: 24px; }
+.sf-menu-col { display: grid; gap: 12px; min-width: 0; }
+.sf-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.sf-card {
+  position: relative;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  padding: 7px 7px 10px;
+  display: flex; flex-direction: column; gap: 8px;
+  transition: border-color .25s ease, box-shadow .25s ease;
+}
+.sf-card.is-picked { border-color: var(--teal); box-shadow: 0 10px 24px -18px rgb(20 72 68 / .7); }
+.sf-card.is-off { opacity: .55; }
+.sf-photo {
+  position: relative; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden;
+  background: var(--mint-soft); display: grid; place-items: center;
+}
+.sf-photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s var(--ease-out); }
+.sf-card.is-picked .sf-photo img { transform: scale(1.045); }
+.sf-initial { font-size: 1.8rem; font-weight: 600; color: var(--teal); opacity: .5; }
+.sf-tag {
+  position: absolute; left: 8px; top: 8px;
+  background: var(--cream); color: var(--salmon-ink);
+  border-radius: 999px; padding: 1px 9px; font-size: .78rem; font-weight: 600;
+}
+.sf-badge {
+  position: absolute; right: 8px; top: 8px;
+  min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: var(--teal); color: var(--cream);
+  font-weight: 600; font-size: .95rem; font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 3px var(--paper);
+}
+.sf-info { display: grid; gap: 1px; padding: 0 5px; align-content: start; flex: 1; }
+.sf-name { font-size: 1.02rem; font-weight: 600; color: var(--teal); line-height: 1.3; }
+.sf-desc { font-size: .84rem; color: var(--muted); line-height: 1.4; }
+.sf-price { margin-top: 4px; font-size: 1.15rem; font-weight: 600; color: var(--salmon-ink); font-variant-numeric: tabular-nums; }
+.sf-soldout { margin: 0 5px; padding: 9px 0; text-align: center; border-radius: 999px; background: var(--line); color: var(--muted); font-size: .9rem; }
+
+/* ปุ่ม "เพิ่ม" → กลายเป็น − จำนวน + (ขอบเขียวโปร่ง → เขียวเต็ม) */
+.sf-qty {
+  display: grid; grid-template-columns: 0px minmax(0, 1fr) 0px; align-items: stretch;
+  height: 44px; margin: 0 2px;
+  border-radius: 999px; overflow: hidden;
+  border: 1.5px solid var(--teal);
+  background: var(--paper); color: var(--teal);
+  transition: grid-template-columns .38s var(--ease-spring), background-color .25s ease, color .25s ease;
+}
+.sf-qty.is-on { grid-template-columns: 44px minmax(0, 1fr) 44px; background: var(--teal); color: var(--cream); }
+.sf-qty button {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0;
+  min-width: 0; cursor: pointer; display: grid; place-items: center;
+}
+.sf-qty button:disabled { visibility: hidden; }
+.sf-qty svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.sf-qty .sf-add { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; font-size: 1rem; }
+.sf-add svg { width: 16px; height: 16px; }
+.sf-step:active svg { transform: scale(.8); }
+.sf-n { align-self: center; display: flex; align-items: baseline; justify-content: center; gap: 2px; font-weight: 600; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.sf-n small { font-size: .82rem; font-weight: 400; color: var(--mint); }
+.sf-qty :focus-visible { outline-color: var(--peach); outline-offset: -4px; border-radius: 999px; }
+
+/* เมนูสุดท้ายที่เหลือเศษแถว (เช่น เซ็ตรวม) — การ์ดแนวนอนเต็มแถว */
+@media (max-width: 599px) {
+  .sf-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    display: grid; grid-template-columns: 44% minmax(0, 1fr); grid-template-rows: 1fr auto;
+    column-gap: 12px; row-gap: 10px;
+  }
+  .sf-card:last-child:nth-child(odd) .sf-photo { grid-row: 1 / span 2; }
+  .sf-card:last-child:nth-child(odd) .sf-info { padding-top: 6px; }
+  .sf-card:last-child:nth-child(odd) .sf-qty,
+  .sf-card:last-child:nth-child(odd) .sf-soldout { margin: 0 4px 0 0; }
+}
+
+/* ---------- กล่องออร์เดอร์ ---------- */
+.sf-order { display: grid; gap: 14px; min-width: 0; padding-bottom: 8px; }
+.sf-panel {
+  background: var(--paper); border: 1.5px solid var(--line); border-radius: 22px;
+  padding: 18px 16px; display: grid; gap: 12px;
+}
+.sf-cart { display: none; }
+.sf-cart-empty { color: var(--muted); font-size: .92rem; }
+.sf-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .95rem; }
+.sf-lines li, .sf-lines div { display: flex; justify-content: space-between; gap: 10px; }
+.sf-lines li span:last-child, .sf-lines div span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sf-lines .is-free { color: var(--salmon-ink); }
+.sf-field { display: grid; gap: 4px; }
+.sf-field label { font-weight: 500; font-size: .92rem; }
+.sf input:not([type="checkbox"]), .sf select, .sf textarea {
+  font: inherit; width: 100%; padding: 10px 14px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: var(--cream); color: var(--ink);
+  transition: border-color .2s ease;
+}
+.sf input:not([type="checkbox"]):focus, .sf select:focus, .sf textarea:focus { border-color: var(--teal); }
+.sf textarea { resize: vertical; min-height: 4.5em; line-height: 1.5; }
+.sf-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 14px; background: var(--cream); border-radius: 14px;
+}
+.sf-row a { color: var(--teal); font-weight: 500; }
+.sf-link {
+  font: inherit; background: none; border: 0; padding: 4px; cursor: pointer;
+  color: var(--teal); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
+.sf-locate { justify-self: start; text-align: left; }
+.sf-check { display: flex; gap: 8px; align-items: center; font-size: .92rem; }
+.sf-check input { width: 20px; height: 20px; accent-color: var(--teal); }
+.sf-err { color: var(--salmon-ink); font-weight: 500; }
+.sf-note { color: var(--muted); font-size: .88rem; }
+
+/* บัตรสะสมแต้ม — ตราประทับ 10 ดวง ดวงที่ 10 คือของฟรี */
+.sf-card-points {
+  background: var(--cream); border: 1.5px dashed var(--mint); border-radius: 16px;
+  padding: 12px 14px; display: grid; gap: 10px; width: 100%;
+}
+.sf-points-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .9rem; color: var(--muted); }
+.sf-points-head b { color: var(--teal); font-size: 1.05rem; font-weight: 600; }
+.sf-stamps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+.sf-stamps i {
+  aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--mint);
+  display: grid; place-items: center; font-style: normal; font-size: .62rem; font-weight: 600; color: var(--salmon-ink);
+}
+.sf-stamps i.is-on {
+  border-color: var(--salmon); background: var(--salmon);
+  background-image: radial-gradient(circle, transparent 40%, rgb(255 255 255 / .55) 42%, rgb(255 255 255 / .55) 52%, transparent 54%);
+}
+.sf-stamps i:last-child:not(.is-on) { border-color: var(--salmon); border-style: dashed; }
+.sf-points-rule { font-size: .85rem; color: var(--muted); }
+
+/* ---------- แถบล่าง (มือถือ) — เขียวเข้ม ปุ่มสีพีช แบบเมนูไลน์ ---------- */
+.sf-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  padding: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+  transform: translateY(calc(100% + 16px));
+  transition: transform .45s var(--ease-spring);
+}
+.sf-bar.is-on { transform: translateY(0); }
+.sf-bar-in {
+  pointer-events: auto;
+  max-width: 560px; margin: 0 auto;
+  display: flex; align-items: center; gap: 12px;
+  background: var(--teal-deep); color: var(--cream);
+  border-radius: 22px; padding: 10px 10px 10px 14px;
+  box-shadow: 0 18px 40px -16px rgb(14 54 51 / .7);
+}
+.sf-basket { position: relative; flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 14px; background: rgb(255 255 255 / .08); }
+.sf-basket svg { width: 24px; height: 24px; fill: none; stroke: var(--cream); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.sf-basket i {
+  position: absolute; right: -6px; top: -6px; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 999px; background: var(--peach); color: var(--teal-deep);
+  font-style: normal; font-size: .75rem; font-weight: 600; display: grid; place-items: center;
+}
+.sf-total { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
+.sf-total small { font-size: .82rem; color: var(--mint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-total b { font-size: 1.3rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sf-cta {
+  font: inherit; font-size: 1.05rem; font-weight: 600; border: 0; cursor: pointer;
+  border-radius: 16px; padding: 12px 20px;
+  background: var(--peach); color: var(--teal-deep);
+  transition: transform .15s ease, background-color .2s ease;
+}
+.sf-cta:disabled { background: rgb(255 255 255 / .16); color: var(--mint); cursor: not-allowed; }
+.sf-cta:focus-visible { outline-color: var(--cream); }
+/* เว้นที่ให้แถบล่างไม่บังช่องกรอกสุดท้าย */
+.sf:has(.sf-bar.is-on) .sf-legal { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- ปุ่มทั่วไป ---------- */
+.sf-btn {
+  font: inherit; font-weight: 600; border: 1.5px solid var(--teal); cursor: pointer;
+  border-radius: 16px; padding: 11px 20px;
+  background: var(--teal); color: var(--cream); text-decoration: none; display: inline-block; text-align: center;
+}
+.sf-btn.is-ghost { background: var(--paper); color: var(--teal); }
+.sf-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---------- จ่ายเงิน / เสร็จ ---------- */
+.sf-sheet {
+  width: calc(100% - 32px); max-width: 480px; margin: 16px auto 0;
+  background: var(--paper); border: 1.5px solid var(--line); border-radius: 24px;
+  padding: 22px 18px; display: grid; gap: 12px; justify-items: center; text-align: center;
+}
+.sf-sheet-h { font-size: 1.2rem; font-weight: 600; color: var(--teal); }
+.sf-amount { font-size: 2.3rem; font-weight: 600; color: var(--teal); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.sf-qr { width: 240px; height: 240px; max-width: 100%; background: #fff; border-radius: 16px; border: 1.5px solid var(--line); }
+.sf-qr.is-gateway { width: 260px; height: auto; min-height: 260px; object-fit: contain; }
+.sf-qr.is-loading { height: 320px; background: var(--mint-soft); }
+.sf-wait { display: flex; align-items: center; gap: 8px; color: var(--teal); font-weight: 600; font-size: .95rem; }
+.sf-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--salmon); }
+.sf-lines.is-bill { width: 100%; text-align: left; border-top: 1.5px dashed var(--line); padding-top: 10px; }
+.sf-banks { width: 100%; }
+.sf-bank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 6px; }
+.sf-actions { width: 100%; display: grid; gap: 10px; }
+.sf-actions .sf-btn { width: 100%; }
+
+/* ตรายาง "รับออร์เดอร์แล้ว" */
+.sf-stamp {
+  display: inline-block; margin: 8px 0 4px;
+  padding: 6px 18px; border: 3px solid var(--salmon-ink); border-radius: 12px;
+  color: var(--salmon-ink); font-size: 1.6rem; font-weight: 700; letter-spacing: .01em;
+  transform: rotate(-5deg);
+  box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 4px var(--salmon-ink);
+}
+.sf-receipt { width: 100%; margin: 0; display: grid; gap: 0; text-align: left; border-top: 1.5px dashed var(--line); }
+.sf-receipt div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 2px; border-bottom: 1.5px dashed var(--line); }
+.sf-receipt dt { color: var(--muted); font-size: .9rem; }
+.sf-receipt dd { margin: 0; font-weight: 500; text-align: right; }
+.sf-receipt dd.is-big { font-size: 1.25rem; font-weight: 600; color: var(--teal); font-variant-numeric: tabular-nums; }
+
+/* ---------- เลือกสาขา ---------- */
+.sf-choose { width: 100%; max-width: 1180px; margin: 0 auto; padding: 24px 16px 8px; display: grid; gap: 14px; justify-items: center; }
+.sf-branches { width: 100%; max-width: 560px; display: grid; gap: 10px; }
+.sf-branch {
+  position: relative; display: grid; gap: 4px; justify-items: start;
+  padding: 16px 48px 16px 18px; border-radius: 20px;
+  background: var(--paper); border: 1.5px solid var(--line);
+  text-decoration: none; color: var(--ink);
+  transition: border-color .2s ease, transform .25s var(--ease-out), box-shadow .25s ease;
+}
+.sf-branch:hover { border-color: var(--teal); box-shadow: 0 14px 28px -20px rgb(20 72 68 / .8); }
+.sf-branch-name { font-size: 1.2rem; font-weight: 600; color: var(--teal); line-height: 1.3; }
+.sf-branch-when { color: var(--ink); font-size: .95rem; }
+.sf-branch-note { color: var(--muted); font-size: .88rem; }
+.sf-chev { position: absolute; right: 16px; top: 50%; width: 22px; height: 22px; margin-top: -11px; fill: none; stroke: var(--teal); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease-out); }
+.sf-branch:hover .sf-chev { transform: translateX(3px); }
+.sf-pill-note { background: var(--salmon-pill); color: #fff; border-radius: 999px; padding: 5px 16px; font-size: .92rem; font-weight: 500; text-align: center; }
+.sf-band-foot { margin-top: 28px; max-height: 200px; object-position: 50% 30%; }
+/* จอคอม: หัวหน้ามีลายแถบล่างต่ออยู่แล้ว ไม่ต้องซ้ำท้ายหน้า */
+@media (min-width: 960px) { .sf-band-foot { display: none; } }
+
+.sf-legal { text-align: center; font-size: .88rem; padding: 24px 16px 32px; }
+.sf-legal a { color: var(--muted); text-underline-offset: 3px; }
+
+/* ---------- แท็บเล็ต ---------- */
+@media (min-width: 600px) {
+  .sf-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .sf-title { width: 400px; }
+}
+
+/* ---------- จอคอม: เมนูซ้าย ออร์เดอร์ขวาติดจอ ---------- */
+@media (min-width: 960px) {
+  .sf-bands {
+    height: 230px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  }
+  .sf-bands .sf-band { flex: none; width: auto; height: 100%; max-height: none; }
+  .sf-bands .sf-band.is-bottom { display: block; }
+  .sf-hero.is-compact .sf-bands { height: 120px; }
+  .sf-hero.is-compact .sf-bands .sf-band { max-height: none; }
+  .sf-hero-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center; justify-items: stretch; gap: 32px; padding: 0 32px;
+  }
+  .sf-title { width: 100%; max-width: 460px; justify-self: center; margin-top: -10px; }
+  /* ไม่มีใบแจ้งรอบ (หน้าเลือกสาขา / กำลังโหลด / หน้าข้อมูลร้าน) — โลโก้อยู่กลางคอลัมน์เดียว */
+  .sf-hero-in.is-solo { grid-template-columns: 1fr; justify-items: center; gap: 10px; }
+  .sf-slip { justify-self: end; padding: 22px 24px 24px; }
+  .sf-hero.is-compact .sf-title { width: 240px; max-width: 240px; }
+
+  .sf-body { grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; padding: 36px 32px 0; align-items: start; }
+  .sf-card:last-child:nth-child(3n + 2) {
+    grid-column: span 2;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; column-gap: 14px; row-gap: 10px;
+  }
+  .sf-card:last-child:nth-child(3n + 2) .sf-photo { grid-row: 1 / span 2; aspect-ratio: auto; height: 100%; min-height: 220px; }
+  .sf-card:last-child:nth-child(3n + 2) .sf-info { padding-top: 8px; }
+
+  .sf-order { position: sticky; top: 20px; gap: 0; padding-bottom: 0; }
+  .sf-panel { border-radius: 22px 22px 0 0; border-bottom: 0; }
+  .sf-cart { display: block; padding-bottom: 12px; border-bottom: 1.5px dashed var(--line); }
+  .sf-bar { position: static; transform: none; padding: 0; pointer-events: auto; transition: none; }
+  .sf-bar-in { border-radius: 0 0 22px 22px; box-shadow: none; max-width: none; }
+  .sf:has(.sf-bar.is-on) .sf-legal { padding-bottom: 32px; }
+
+  .sf-branches { max-width: none; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .sf-choose { padding-top: 36px; }
+}
+
+/* ---------- การเคลื่อนไหว ----------
+   ฉากเดียวตอนเปิดหน้า: ลายพิมพ์ไล่จากซ้ายไปขวาเหมือนหมึกลงกระดาษ → ชื่อร้านเด้งลง → แซลมอนกับกุ้งไถลเข้า → ประกายวิบ
+   ที่เหลือขยับเพราะลูกค้ากดเท่านั้น (เพิ่มของ ตะกร้า ตราประทับ) · ตั้งเครื่องลดการเคลื่อนไหว = นิ่งทั้งหมด */
+@media (prefers-reduced-motion: no-preference) {
+  .sf-bands { animation: sf-print 1.1s var(--ease-out) both; }
+  .sf-logo-text { animation: sf-drop .7s var(--ease-spring) .35s both; }
+  .sf-logo-salmon { animation: sf-slide-l .75s var(--ease-spring) .7s both; }
+  .sf-logo-shrimp { animation: sf-slide-r .75s var(--ease-spring) .78s both; }
+  .sf-spark { animation: sf-twinkle .5s var(--ease-spring) both, sf-glint 2.4s ease-in-out 2.2s 2; }
+  .sf-spark:nth-of-type(1) { animation-delay: 1.05s, 2.2s; }
+  .sf-spark:nth-of-type(2) { animation-delay: 1.15s, 2.6s; }
+  .sf-spark:nth-of-type(3) { animation-delay: 1.25s, 3s; }
+  .sf-spark:nth-of-type(4) { animation-delay: 1.35s, 3.4s; }
+  .sf-hero-in > :not(.sf-title) { animation: sf-rise .6s var(--ease-out) .95s both; }
+
+  .sf-badge { animation: sf-pop .42s var(--ease-spring); }
+  .sf-n > span { display: inline-block; animation: sf-count .32s var(--ease-spring); }
+  .sf-basket i { animation: sf-pop .42s var(--ease-spring); }
+  .sf-qty button:active, .sf-cta:active, .sf-btn:active { transform: scale(.96); }
+  .sf-branch:active { transform: scale(.985); }
+
+  .sf-sheet { animation: sf-rise .45s var(--ease-out) both; }
+  .sf-stamp { animation: sf-thump .55s cubic-bezier(.2, 1.6, .4, 1) .15s both; }
+  .sf-done .sf-receipt { animation: sf-rise .5s var(--ease-out) .45s both; }
+  .sf-stamps i.is-new { animation: sf-ink .45s var(--ease-spring) both; }
+  .sf-dot, .sf-qr.is-loading { animation: sf-pulse 1.2s ease-in-out infinite; }
+}
+@keyframes sf-print { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes sf-drop { from { opacity: 0; transform: translateY(-14%) rotate(-4deg) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes sf-slide-l { from { opacity: 0; transform: translateX(-22%) rotate(-14deg); } to { opacity: 1; transform: none; } }
+@keyframes sf-slide-r { from { opacity: 0; transform: translate(18%, -16%) rotate(22deg); } to { opacity: 1; transform: none; } }
+@keyframes sf-twinkle { from { opacity: 0; transform: scale(0) rotate(-90deg); } to { opacity: 1; transform: none; } }
+@keyframes sf-glint { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.35) rotate(45deg); } }
+@keyframes sf-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes sf-pop { from { transform: scale(.3); } 60% { transform: scale(1.18); } to { transform: scale(1); } }
+@keyframes sf-count { from { transform: translateY(-60%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sf-thump { from { opacity: 0; transform: rotate(-12deg) scale(2.1); } 70% { opacity: 1; transform: rotate(-5deg) scale(.94); } to { opacity: 1; transform: rotate(-5deg) scale(1); } }
+@keyframes sf-ink { from { transform: scale(1.9) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sf-pulse { 50% { opacity: .35; } }
+
+/* รูปเมนูที่ลอยไปลงตะกร้า (สร้างด้วย JS ต่อท้าย body จึงอยู่นอก .sf) */
+.sf-fly { position: fixed; z-index: 60; width: 46px; height: 46px; pointer-events: none; }
+.sf-fly-dot {
+  width: 100%; height: 100%; border-radius: 50%;
+  background: #e26a42 center / cover no-repeat;
+  box-shadow: 0 0 0 3px #fffdf8, 0 8px 18px -6px rgb(14 54 51 / .6);
+}
+
+/* ---------- หน้าข้อมูลร้าน (/shop/info) — ใช้คลาสเดิมของหน้านั้น ---------- */
+.sf-doc { width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 16px 40px; display: grid; gap: 14px; }
+.sf-doc-head { display: grid; gap: 4px; justify-items: center; text-align: center; }
+.sf-doc-head h2 { font-size: 1.35rem; font-weight: 600; color: var(--teal); }
+.sf-doc .shop-sub { color: var(--muted); font-size: .92rem; }
+.sf-doc .shop-back { justify-self: start; color: var(--teal); font-weight: 500; text-decoration: none; padding: 4px 0; }
+.sf-doc .shop-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sf-doc .shop-section {
+  background: var(--paper); border: 1.5px solid var(--line); border-radius: 22px; padding: 18px; display: grid; gap: 8px;
+}
+.sf-doc .shop-section h2 { font-size: 1.12rem; font-weight: 600; color: var(--teal); }
+.sf-doc .shop-section p { margin: 0; }
+.sf-doc ul, .sf-doc ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+.sf-doc ul { list-style: disc; }
+.sf-doc ol { list-style: decimal; }
+.sf-doc li::marker { color: var(--salmon); }
+.sf-doc a:not(.shop-btn) { color: var(--teal); font-weight: 600; text-underline-offset: 3px; }
+.sf-doc b { font-weight: 600; }
+.sf-doc .shop-note { color: var(--muted); font-size: .88rem; }
+.sf-doc .shop-contact { list-style: none; padding-left: 0; }
+.sf-doc .shop-contact li { display: grid; gap: 2px; padding: 10px 14px; background: var(--cream); border-radius: 14px; }
+.sf-doc .shop-contact span { color: var(--muted); font-size: .9rem; }
+.sf-doc .shop-contact-card { margin: 0; padding: 12px 14px; display: grid; gap: 8px; border: 1.5px dashed var(--mint); border-radius: 16px; }
+.sf-doc .shop-contact-card div { display: grid; grid-template-columns: 4.5em 1fr; gap: 8px; align-items: baseline; }
+.sf-doc .shop-contact-card dt { color: var(--muted); font-size: .9rem; }
+.sf-doc .shop-contact-card dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sf-doc .shop-contact-card small { display: block; color: var(--muted); font-size: .85rem; }
+.sf-doc .shop-price-list { list-style: none; padding-left: 0; }
+.sf-doc .shop-price-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 6px; border-bottom: 1.5px dashed var(--line); }
+.sf-doc .shop-price-list li:last-child { border-bottom: 0; }
+.sf-doc .shop-price-list small { display: block; color: var(--muted); font-size: .82rem; }
+.sf-doc .shop-price-list b { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--salmon-ink); }
+.sf-doc .shop-order-links { display: grid; gap: 8px; }
+.sf-doc .shop-btn {
+  font: inherit; font-weight: 600; text-align: center; text-decoration: none;
+  border: 1.5px solid var(--teal); border-radius: 16px; padding: 11px 20px;
+  background: var(--teal); color: var(--cream);
+}
+.sf-doc .shop-btn.is-ghost { background: var(--paper); color: var(--teal); }

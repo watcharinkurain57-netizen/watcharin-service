@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { daysText, slotsText } from "@/lib/shop/format";
 import { lineLogin } from "@/lib/shop/liff";
+import { Band, Logo } from "./Brand";
+import { kanit } from "./fonts";
 
 type MenuItem = {
   name: string;
@@ -40,7 +43,16 @@ type Config = {
 /** เปิด /shop เฉย ๆ ตอนมีหลายสาขา — ให้เลือกสาขาก่อน (ปกติลูกค้าเข้าทางปุ่มในไลน์ของสาขาอยู่แล้ว) */
 type Chooser = {
   shopName: string;
-  branches: { slug: string; name: string; pickupNote: string; delivery?: boolean }[];
+  /** days/slots/cutoff มีตั้งแต่หน้าร้านแบบใหม่ — เผื่อ API เก่ายังไม่ส่งมา */
+  branches: {
+    slug: string;
+    name: string;
+    pickupNote: string;
+    delivery?: boolean;
+    days?: number[];
+    slots?: string[];
+    cutoff?: string;
+  }[];
 };
 
 const BANK_NAMES: Record<string, string> = {
@@ -105,6 +117,87 @@ function save(key: string, value: string) {
   }
 }
 const baht = (n: number) => `${n.toLocaleString("th-TH")} บ.`;
+
+/** ราก main ของหน้าร้าน — ฟอนต์ Kanit ของแบรนด์ + สไตล์ใน storefront.css */
+const ROOT = `sf ${kanit.variable}`;
+
+/** ผู้ใช้ตั้งเครื่องให้ลดการเคลื่อนไหว — ไม่ขยับอะไรที่ไม่จำเป็น */
+function calm(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+/** ตัวเลขยอดรวมวิ่งไปหาค่าใหม่ (~0.3 วิ) ให้เห็นว่ายอดเปลี่ยน */
+function useTween(target: number, ms = 320): number {
+  const [shown, setShown] = useState(target);
+  const current = useRef(target);
+  useEffect(() => {
+    const from = current.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = from === target || calm() ? 1 : Math.min(1, (t - t0) / ms);
+      const v = Math.round(from + (target - from) * (1 - (1 - p) ** 3));
+      current.current = v;
+      setShown(v);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return shown;
+}
+
+/**
+ * กด "เพิ่ม" แล้วรูปเมนูวงกลมเล็ก ๆ ลอยโค้งไปลงตะกร้า — บอกว่าของไปอยู่ไหน
+ * แถบล่างอาจกำลังเลื่อนขึ้น (ตะกร้าเพิ่งมีของชิ้นแรก) จึงเล็งตำแหน่งปลายทางที่แถบจะไปหยุด
+ */
+function flyToBasket(from: HTMLElement, img: string, basket: HTMLElement | null) {
+  if (!basket || calm() || typeof from.animate !== "function") return;
+  const a = from.getBoundingClientRect();
+  const b = basket.getBoundingClientRect();
+  let shift = 0;
+  const bar = basket.closest<HTMLElement>(".sf-bar");
+  if (bar) {
+    const t = getComputedStyle(bar).transform;
+    if (t && t !== "none") shift = new DOMMatrixReadOnly(t).m42;
+  }
+  const size = 46;
+  const sx = a.left + a.width / 2 - size / 2;
+  const sy = a.top + a.height / 2 - size / 2;
+  const dx = b.left + b.width / 2 - size / 2 - sx;
+  const dy = b.top - shift + b.height / 2 - size / 2 - sy;
+  const outer = document.createElement("div");
+  outer.className = "sf-fly";
+  outer.style.left = `${sx}px`;
+  outer.style.top = `${sy}px`;
+  const dot = document.createElement("div");
+  dot.className = "sf-fly-dot";
+  if (img) dot.style.backgroundImage = `url("${img}")`;
+  outer.appendChild(dot);
+  document.body.appendChild(outer);
+  const ms = 640;
+  const lift = Math.min(150, Math.abs(dy) * 0.3 + 60);
+  outer.animate([{ transform: "translateX(0)" }, { transform: `translateX(${dx}px)` }], {
+    duration: ms,
+    easing: "cubic-bezier(.45,0,.55,1)",
+    fill: "forwards",
+  });
+  const fall = dot.animate(
+    [
+      { transform: "translateY(0) scale(1)", easing: "cubic-bezier(.2,.7,.4,1)" },
+      { transform: `translateY(${-lift}px) scale(1.06)`, offset: 0.32, easing: "cubic-bezier(.6,0,.9,.5)" },
+      { transform: `translateY(${dy}px) scale(.38)`, opacity: 0.85 },
+    ],
+    { duration: ms, fill: "forwards" },
+  );
+  fall.onfinish = () => {
+    outer.remove();
+    basket.animate([{ transform: "scale(1)" }, { transform: "scale(1.3) rotate(-8deg)" }, { transform: "scale(1)" }], {
+      duration: 420,
+      easing: "cubic-bezier(.3,1.5,.5,1)",
+    });
+  };
+}
 
 /** เปิดจากปุ่มในไลน์: ชื่อในไลน์ + บัตรลูกค้าของบัญชีไลน์นี้ (/api/shop/line) */
 type LineCard = {
@@ -266,6 +359,27 @@ export function ShopOrder({ branch }: { branch?: string }) {
 
   const change = (name: string, delta: number) =>
     setCart((c) => ({ ...c, [name]: Math.min(20, Math.max(0, (c[name] ?? 0) + delta)) }));
+
+  /** ตะกร้าในแถบล่าง (มือถือ) / กล่องออร์เดอร์ด้านขวา (จอใหญ่) — ปลายทางของรูปที่ลอยไป */
+  const basketRef = useRef<HTMLSpanElement>(null);
+  /** ปุ่ม "เพิ่ม" กลายเป็นปุ่ม − จำนวน + — ย้าย focus ตามให้คนใช้คีย์บอร์ดไม่หลุด */
+  const addBtn = useRef<Record<string, HTMLButtonElement | null>>({});
+  const plusBtn = useRef<Record<string, HTMLButtonElement | null>>({});
+  const shownTotal = useTween(sum.total);
+
+  function add(m: MenuItem, from: HTMLElement) {
+    if ((cart[m.name] ?? 0) >= 20) return;
+    const focused = document.activeElement === from;
+    change(m.name, 1);
+    flyToBasket(from, m.image_url, basketRef.current);
+    if (focused && !cart[m.name]) requestAnimationFrame(() => plusBtn.current[m.name]?.focus());
+  }
+
+  function remove(m: MenuItem, from: HTMLElement) {
+    const focused = document.activeElement === from;
+    change(m.name, -1);
+    if (focused && cart[m.name] === 1) requestAnimationFrame(() => addBtn.current[m.name]?.focus());
+  }
 
   function goPay() {
     if (!cfg?.pickupLabel) {
@@ -483,167 +597,264 @@ export function ShopOrder({ branch }: { branch?: string }) {
     };
   }, [step, bill, expired, check]);
 
+
+  /**
+   * หัวหน้า: ลายภาพวาด + โลโก้ — โครงเดียวกันทุกสถานะ (โหลด / เลือกสาขา / เมนู / จ่ายเงิน)
+   * React จึงไม่สร้างใหม่ ฉากเปิดหน้าเล่นครั้งเดียวตอนเข้าเว็บ ไม่เล่นซ้ำตอนเมนูโหลดเสร็จ
+   */
+  const hero = (children: ReactNode, { compact = false, solo = true } = {}) => (
+    <header className={`sf-hero${compact ? " is-compact" : ""}`}>
+      <div className="sf-bands">
+        <Band which="top" />
+        <Band which="bottom" />
+      </div>
+      <div className={`sf-hero-in${solo ? " is-solo" : ""}`}>
+        <h1 className="sf-title">
+          <span className="sf-sr">{cfg?.shopName || choose?.shopName || "แซลดอง กุ้งแช่"}</span>
+          <Logo />
+        </h1>
+        {children}
+      </div>
+    </header>
+  );
+
   if (choose) {
+    const cutoffs = [...new Set(choose.branches.map((b) => b.cutoff).filter(Boolean))];
     return (
-      <main id="main-content" className="shop-app">
-        <div className="shop-wrap">
-          <header className="shop-head">
-            <h1>{choose.shopName}</h1>
-            <p className="shop-sub">เลือกสาขาที่จะรับของ</p>
-          </header>
-          <nav className="shop-branches" aria-label="สาขา">
+      <main id="main-content" className={ROOT}>
+        {hero(<p className="sf-lede">แซลมอนดอง กุ้งดอง กุ้งแช่น้ำปลา และซาชิมิ ทำเอง สั่งล่วงหน้า</p>)}
+        <section className="sf-choose" aria-labelledby="sf-choose-h">
+          <h2 id="sf-choose-h" className="sf-h2">เลือกสาขาที่จะรับของ</h2>
+          <nav className="sf-branches" aria-label="สาขา">
             {choose.branches.map((b) => (
-              <a key={b.slug} className="shop-branch" href={`/shop/${b.slug}`}>
-                <b>สาขา{b.name}</b>
-                {b.delivery ? <span>ส่งถึงที่</span> : b.pickupNote && <span>{b.pickupNote}</span>}
+              <a key={b.slug} className="sf-branch" href={`/shop/${b.slug}`}>
+                <span className={`sf-mode${b.delivery ? " is-delivery" : ""}`}>{b.delivery ? "ส่งถึงที่" : "รับเอง"}</span>
+                <b className="sf-branch-name">สาขา{b.name}</b>
+                {b.days && b.days.length > 0 && (
+                  <span className="sf-branch-when">
+                    {daysText(b.days)}
+                    {b.slots && b.slots.length > 0 && <> · {slotsText(b.slots)} น.</>}
+                  </span>
+                )}
+                {!b.delivery && b.pickupNote && <span className="sf-branch-note">{b.pickupNote}</span>}
+                {cutoffs.length > 1 && b.cutoff && <span className="sf-branch-note">สั่งก่อน {b.cutoff} น. ของวันก่อนรับ</span>}
+                <svg className="sf-chev" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 5l7 7-7 7" />
+                </svg>
               </a>
             ))}
           </nav>
-          <p className="shop-legal">
-            <Link href="/shop/info">ข้อมูลร้าน ช่องทางติดต่อ และนโยบายคืนเงิน</Link>
-          </p>
-        </div>
+          {cutoffs.length === 1 && <p className="sf-pill-note">สั่งและโอนก่อน {cutoffs[0]} น. ของวันก่อนรับของ</p>}
+        </section>
+        <Band which="bottom" className="sf-band-foot" />
+        <footer className="sf-legal">
+          <Link href="/shop/info">ข้อมูลร้าน ช่องทางติดต่อ และนโยบายคืนเงิน</Link>
+        </footer>
       </main>
     );
   }
 
   if (!cfg) {
     return (
-      <main id="main-content" className="shop-app">
-        <div className="shop-wrap">
-          <h1>แซลดอง กุ้งแช่</h1>
-          <p className="shop-sub">{loadError || "กำลังโหลดเมนู…"}</p>
-        </div>
+      <main id="main-content" className={ROOT}>
+        {hero(
+          <p className={`sf-loading${loadError ? " is-error" : ""}`} role="status">
+            {loadError || "กำลังโหลดเมนู…"}
+          </p>,
+          // หน้าสาขาจัดโลโก้ไว้ซ้ายตั้งแต่ตอนโหลด ใบแจ้งรอบมาต่อทางขวา โลโก้ไม่กระโดด
+          { solo: !branch },
+        )}
       </main>
     );
   }
 
   /** สาขาส่งถึงที่เขียนว่า "ส่ง…" แทน "รับ…" */
   const verb = cfg.branch.delivery ? "ส่ง" : "รับ";
+  const onMenu = !back && step === "menu";
+  const stamps = Math.min(points, 10);
+
+  const slip = (
+    <div className="sf-slip">
+      <div className="sf-slip-top">
+        <span className="sf-slip-branch">สาขา{cfg.branch.name}</span>
+        <span className={`sf-mode is-on-teal${cfg.branch.delivery ? " is-delivery" : ""}`}>
+          {cfg.branch.delivery ? "ส่งถึงที่" : cfg.branch.pickupNote ? `รับที่ ${cfg.branch.pickupNote}` : "รับเอง"}
+        </span>
+      </div>
+      {cfg.pickupLabel ? (
+        <>
+          <p className="sf-when">
+            <small>{cfg.branch.delivery ? "สั่งตอนนี้ ส่งให้" : "สั่งตอนนี้ ได้รับ"}</small>
+            <span>{cfg.pickupLabel}</span>
+          </p>
+          {/* สาขาเปิดแค่บางวัน (เช่น เสาร์-อาทิตย์) "วันทำการถัดไป" ไม่ตรง — วันรับจริงอยู่บรรทัดบน */}
+          <p className="sf-cut">
+            สั่งและโอนก่อน {cfg.cutoff} น. ของวันก่อน{cfg.branch.delivery ? "ส่ง" : "รับของ"}
+            {cfg.openFrom && <> · เปิดรับ {cfg.openFrom}-{cfg.cutoff}</>}
+          </p>
+        </>
+      ) : (
+        <p className="sf-when is-closed">
+          <span>{cfg.opensAt ? `ยังไม่เปิดรับ เปิดรับออร์เดอร์ ${cfg.opensAt}-${cfg.cutoff}` : "ตอนนี้สาขานี้ปิดรับออร์เดอร์"}</span>
+        </p>
+      )}
+      {(cfg.pickupLabel && cfg.roundOrders >= SHOW_ROUND_FROM) || cfg.branch.openchatUrl ? (
+        <div className="sf-slip-foot">
+          {cfg.pickupLabel && cfg.roundOrders >= SHOW_ROUND_FROM && (
+            <span className="sf-social">รอบนี้สั่งแล้ว {cfg.roundOrders} ออร์เดอร์</span>
+          )}
+          {cfg.branch.openchatUrl && (
+            <a href={cfg.branch.openchatUrl} target="_blank" rel="noopener noreferrer">
+              เข้ากลุ่มลูกค้าของสาขา (OpenChat)
+            </a>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
 
   return (
-    <main id="main-content" className="shop-app">
-      <div className="shop-wrap">
-        {back && step !== "done" && (
-          <section className="shop-pay">
-            {back.failed ? (
-              <>
-                <h2>ยังไม่ได้รับเงิน</h2>
-                <p className="shop-err">การจ่ายในแอปธนาคารไม่สำเร็จหรือถูกยกเลิก ออร์เดอร์นี้ยังไม่ถูกส่งให้ร้าน</p>
-                <button
-                  type="button"
-                  className="shop-btn"
-                  onClick={() => {
-                    setBack(null);
-                    window.history.replaceState(null, "", window.location.pathname);
-                  }}
-                >
-                  กลับไปสั่งใหม่
-                </button>
-              </>
-            ) : (
-              <>
-                <h2>กำลังเช็กการจ่ายเงิน</h2>
-                <p className="shop-wait" role="status"><span className="shop-dot" aria-hidden="true" />รอธนาคารยืนยัน… หน้านี้เปลี่ยนเอง</p>
-              </>
-            )}
-          </section>
-        )}
+    <main id="main-content" className={ROOT}>
+      {hero(onMenu ? slip : null, { compact: !onMenu, solo: !onMenu })}
 
-        {!back && step === "menu" && (
-          <section>
-            <header className="shop-head">
-              <h1>{cfg.shopName}</h1>
-              <p className="shop-where">
-                สาขา{cfg.branch.name}
-                {cfg.branch.delivery ? (
-                  <span> · ส่งถึงที่</span>
-                ) : (
-                  cfg.branch.pickupNote && <span> · รับของที่ {cfg.branch.pickupNote}</span>
-                )}
-              </p>
-              {cfg.pickupLabel ? (
-                <>
-                  {/* สาขาเปิดแค่บางวัน (เช่น เสาร์-อาทิตย์) "วันทำการถัดไป" ไม่ตรง — วันรับจริงอยู่ในป้ายข้างล่าง */}
-                  <p className="shop-sub">
-                    สั่งและโอนก่อน {cfg.cutoff} ของวันก่อน{cfg.branch.delivery ? "ส่ง" : "รับของ"}
-                    {cfg.openFrom && <> · เปิดรับ {cfg.openFrom}-{cfg.cutoff}</>}
-                  </p>
-                  <span className="shop-pill">ออร์เดอร์ตอนนี้ {verb}{cfg.pickupLabel}</span>
-                </>
-              ) : (
-                <span className="shop-pill is-closed">
-                  {cfg.opensAt ? `ยังไม่เปิดรับ เปิดรับออร์เดอร์ ${cfg.opensAt}-${cfg.cutoff}` : "ตอนนี้สาขานี้ปิดรับออร์เดอร์"}
-                </span>
-              )}
-              {cfg.pickupLabel && cfg.roundOrders >= SHOW_ROUND_FROM && (
-                <span className="shop-social">🔥 รอบนี้สั่งแล้ว {cfg.roundOrders} ออร์เดอร์</span>
-              )}
-              {cfg.branch.openchatUrl && (
-                <a className="shop-link" href={cfg.branch.openchatUrl} target="_blank" rel="noopener noreferrer">
-                  เข้ากลุ่มลูกค้าของสาขา (OpenChat)
-                </a>
-              )}
-            </header>
+      {back && step !== "done" && (
+        <section className="sf-sheet" aria-live="polite">
+          {back.failed ? (
+            <>
+              <h2 className="sf-sheet-h">ยังไม่ได้รับเงิน</h2>
+              <p className="sf-err">การจ่ายในแอปธนาคารไม่สำเร็จหรือถูกยกเลิก ออร์เดอร์นี้ยังไม่ถูกส่งให้ร้าน</p>
+              <button
+                type="button"
+                className="sf-btn"
+                onClick={() => {
+                  setBack(null);
+                  window.history.replaceState(null, "", window.location.pathname);
+                }}
+              >
+                กลับไปสั่งใหม่
+              </button>
+            </>
+          ) : (
+            <>
+              <h2 className="sf-sheet-h">กำลังเช็กการจ่ายเงิน</h2>
+              <p className="sf-wait" role="status"><span className="sf-dot" aria-hidden="true" />รอธนาคารยืนยัน… หน้านี้เปลี่ยนเอง</p>
+            </>
+          )}
+        </section>
+      )}
 
-            <div className="shop-menu">
+      {onMenu && (
+        <div className="sf-body">
+          <section className="sf-menu-col" aria-labelledby="sf-menu-h">
+            <h2 id="sf-menu-h" className="sf-h2">เลือกเมนู</h2>
+            <div className="sf-menu">
               {cfg.menu.map((m) => {
                 const qty = cart[m.name] ?? 0;
                 return (
                   <article
                     key={m.name}
-                    className={`shop-card${m.available ? "" : " is-off"}${qty ? " is-picked" : ""}`}
+                    className={`sf-card${m.available ? "" : " is-off"}${qty ? " is-picked" : ""}`}
                   >
-                    <div className="shop-photo">
+                    <div className="sf-photo">
                       {m.image_url ? (
                         // eslint-disable-next-line @next/next/no-img-element -- รูปจาก Supabase Storage ที่เจ้าของร้านอัปโหลดเอง
                         <img src={m.image_url} alt={m.name} loading="lazy" decoding="async" />
                       ) : (
-                        <span className="shop-initial" aria-hidden="true">{m.name.slice(0, 1)}</span>
+                        <span className="sf-initial" aria-hidden="true">{m.name.slice(0, 1)}</span>
                       )}
-                      {m.points > 1 && <span className="shop-badge">{m.points} แต้ม</span>}
-                    </div>
-                    <div className="shop-info">
-                      <div className="shop-name">{m.name}</div>
-                      {m.description && <div className="shop-desc">{m.description}</div>}
-                    </div>
-                    <div className="shop-foot">
-                      <span className="shop-price">{baht(m.price)}</span>
-                      {!m.available ? (
-                        <span className="shop-note">วันนี้ไม่มี</span>
-                      ) : qty === 0 ? (
-                        <div className="shop-qty">
-                          <button type="button" className="is-add" aria-label={`เพิ่ม ${m.name}`} onClick={() => change(m.name, 1)}>+</button>
-                        </div>
-                      ) : (
-                        <div className="shop-qty">
-                          <button type="button" aria-label={`ลด ${m.name}`} onClick={() => change(m.name, -1)}>−</button>
-                          <span aria-live="polite">{qty}</span>
-                          <button type="button" className="is-add" aria-label={`เพิ่ม ${m.name}`} onClick={() => change(m.name, 1)}>+</button>
-                        </div>
+                      {m.points > 1 && <span className="sf-tag">{m.points} แต้ม</span>}
+                      {qty > 0 && (
+                        <span key={qty} className="sf-badge" aria-hidden="true">{qty}</span>
                       )}
                     </div>
+                    <div className="sf-info">
+                      <h3 className="sf-name">{m.name}</h3>
+                      {m.description && <p className="sf-desc">{m.description}</p>}
+                      <span className="sf-price">{baht(m.price)}</span>
+                    </div>
+                    {!m.available ? (
+                      <span className="sf-soldout">วันนี้ไม่มี</span>
+                    ) : (
+                      <div className={`sf-qty${qty ? " is-on" : ""}`}>
+                        <button
+                          type="button"
+                          className="sf-step"
+                          aria-label={`ลด ${m.name}`}
+                          disabled={!qty}
+                          onClick={(e) => remove(m, e.currentTarget)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+                        </button>
+                        {qty ? (
+                          <span className="sf-n" aria-live="polite">
+                            <span key={qty}>{qty}</span>
+                            <small> กล่อง</small>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="sf-add"
+                            ref={(el) => {
+                              addBtn.current[m.name] = el;
+                            }}
+                            aria-label={`เพิ่ม ${m.name}`}
+                            onClick={(e) => add(m, e.currentTarget)}
+                          >
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                            เพิ่ม
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="sf-step"
+                          ref={(el) => {
+                            plusBtn.current[m.name] = el;
+                          }}
+                          aria-label={`เพิ่ม ${m.name}`}
+                          disabled={!qty}
+                          onClick={(e) => add(m, e.currentTarget)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        </button>
+                      </div>
+                    )}
                   </article>
                 );
               })}
             </div>
+          </section>
 
-            <div className="shop-section">
-              <h2>{cfg.branch.delivery ? "ส่งถึงที่" : "รับของ"}</h2>
+          <aside className="sf-order" aria-labelledby="sf-order-h">
+            <div className="sf-panel">
+              <h2 id="sf-order-h" className="sf-h2">ออร์เดอร์ของคุณ</h2>
+              <div className="sf-cart">
+                {sum.lines.length ? (
+                  <ul className="sf-lines">
+                    {sum.lines.map((l) => (
+                      <li key={l.name}><span>{l.name} × {l.qty}</span><span>{baht(l.price * l.qty)}</span></li>
+                    ))}
+                    {sum.discount > 0 && (
+                      <li className="is-free"><span>แลกแต้ม ฟรี {sum.freeName}</span><span>−{baht(sum.discount)}</span></li>
+                    )}
+                  </ul>
+                ) : (
+                  <p className="sf-cart-empty">ยังไม่ได้เลือกเมนู กด &ldquo;เพิ่ม&rdquo; ที่เมนูที่อยากได้</p>
+                )}
+              </div>
               {nick.trim() && !editNick ? (
-                <div className="shop-name-row">
+                <div className="sf-row">
                   <span>สั่งในชื่อ <b>{nick}</b></span>
-                  <button type="button" className="shop-link" onClick={() => setEditNick(true)}>แก้</button>
+                  <button type="button" className="sf-link" onClick={() => setEditNick(true)}>แก้</button>
                 </div>
               ) : (
-                <div className="shop-field">
+                <div className="sf-field">
                   <label htmlFor="shop-nick">ชื่อเล่น (ใช้ชื่อในไลน์หรือชื่อเล่นก็ได้)</label>
                   <input id="shop-nick" value={nick} maxLength={30} autoComplete="nickname" placeholder="เช่น ต้น" onChange={(e) => setNick(e.target.value)} />
                 </div>
               )}
               {cfg.branch.delivery && (
                 <>
-                  <div className="shop-field">
+                  <div className="sf-field">
                     <label htmlFor="shop-addr">ที่อยู่สำหรับส่ง</label>
                     <textarea
                       id="shop-addr"
@@ -655,7 +866,7 @@ export function ShopOrder({ branch }: { branch?: string }) {
                       onChange={(e) => setAddress(e.target.value)}
                     />
                   </div>
-                  <div className="shop-field">
+                  <div className="sf-field">
                     <label htmlFor="shop-phone">เบอร์โทร (ไว้โทรตอนไปส่ง)</label>
                     <input
                       id="shop-phone"
@@ -669,171 +880,199 @@ export function ShopOrder({ branch }: { branch?: string }) {
                     />
                   </div>
                   {pin ? (
-                    <div className="shop-name-row">
+                    <div className="sf-row">
                       <span>
-                        📍 ปักหมุดแล้ว ·{" "}
+                        ปักหมุดแล้ว ·{" "}
                         <a href={`https://www.google.com/maps?q=${pin}`} target="_blank" rel="noopener noreferrer">ดูแผนที่</a>
                       </span>
-                      <button type="button" className="shop-link" onClick={() => setPin("")}>เอาออก</button>
+                      <button type="button" className="sf-link" onClick={() => setPin("")}>เอาออก</button>
                     </div>
                   ) : (
-                    <button type="button" className="shop-link shop-locate" disabled={locating} onClick={locate}>
-                      {locating ? "กำลังหาตำแหน่ง…" : "📍 ใช้ตำแหน่งตอนนี้ปักหมุด (ไม่บังคับ)"}
+                    <button type="button" className="sf-link sf-locate" disabled={locating} onClick={locate}>
+                      {locating ? "กำลังหาตำแหน่ง…" : "ใช้ตำแหน่งตอนนี้ปักหมุด (ไม่บังคับ)"}
                     </button>
                   )}
                 </>
               )}
-              <div className="shop-field">
+              <div className="sf-field">
                 <label htmlFor="shop-slot">{cfg.branch.delivery ? "เวลาส่ง" : "เวลารับ"}</label>
                 <select id="shop-slot" value={slot} onChange={(e) => setSlot(e.target.value)}>
                   {cfg.slots.map((s) => <option key={s}>{s}</option>)}
                 </select>
               </div>
               {cfg.customer && (
-                <div className="shop-points">
-                  แต้มสะสม <b>{points}</b> แต้ม · รหัส {cfg.customer.code}
-                  <div className="shop-stamps" aria-hidden="true">
-                    {Array.from({ length: 10 }, (_, k) => <i key={k} className={k < Math.min(points, 10) ? "is-on" : ""} />)}
+                <div className="sf-card-points">
+                  <div className="sf-points-head">
+                    <span>บัตรสะสมแต้ม · รหัส {cfg.customer.code}</span>
+                    <b>{points} แต้ม</b>
                   </div>
-                  {points >= 10 && (
-                    <label className="shop-check">
+                  <div className="sf-stamps" role="img" aria-label={`สะสมแล้ว ${stamps} จาก 10 แต้ม`}>
+                    {Array.from({ length: 10 }, (_, k) => (
+                      <i key={k} className={k < stamps ? "is-on" : ""}>{k === 9 && k >= stamps ? "ฟรี" : ""}</i>
+                    ))}
+                  </div>
+                  {points >= 10 ? (
+                    <label className="sf-check">
                       <input type="checkbox" checked={useReward} onChange={(e) => setUseReward(e.target.checked)} />
                       ใช้ 10 แต้ม แลกฟรี 1 กล่อง (ยกเว้นเซ็ตรวม)
                     </label>
+                  ) : (
+                    <p className="sf-points-rule">ครบ 10 แต้ม แลกฟรี 1 กล่อง</p>
                   )}
                 </div>
               )}
-              {error && <p className="shop-err">{error}</p>}
+              {error && <p className="sf-err" role="alert">{error}</p>}
             </div>
-            <p className="shop-legal">
-              <Link href={`/shop/info?from=${cfg.branch.slug}`}>ข้อมูลร้าน ช่องทางติดต่อ และนโยบายคืนเงิน</Link>
-            </p>
-          </section>
-        )}
 
-        {step === "pay" && bill && (
-          <section className="shop-pay">
-            <h2>สแกนจ่ายด้วยพร้อมเพย์</h2>
-            <div className="shop-amount">{baht(bill.total)}</div>
-            {expired ? (
-              <p className="shop-err">QR หมดอายุ หรือการจ่ายไม่สำเร็จ กดสร้าง QR ใหม่ได้เลย</p>
-            ) : qr ? (
-              // eslint-disable-next-line @next/next/no-img-element -- PNG จาก canvas ต้องกดค้างบันทึกได้
-              <img className="shop-qr is-gateway" src={qr} alt={`QR พร้อมเพย์ ${bill.total} บาท`} />
-            ) : (
-              <div className="shop-qr is-gateway is-loading" aria-label="กำลังโหลด QR" />
-            )}
-            {!expired && (
-              <>
-                <p className="shop-wait" role="status"><span className="shop-dot" aria-hidden="true" />รอเงินเข้า… จ่ายแล้วหน้านี้เปลี่ยนเอง</p>
-                {qr.startsWith("data:") && (
-                  <a className="shop-btn is-ghost" href={qr} download={`qr-${bill.total}.png`}>บันทึกรูป QR</a>
-                )}
-                <p className="shop-note">สั่งจากมือถือเครื่องเดียวกับที่จะโอน: บันทึกรูป QR → เปิดแอปธนาคาร → สแกนจากรูป แล้วกลับมาหน้านี้</p>
-                {cfg.banks.length > 0 && bill.total >= 20 && (
-                  <div className="shop-banks">
-                    <p className="shop-note">หรือกดจ่ายในแอปธนาคารเลย (บนมือถือ)</p>
-                    <div className="shop-bank-grid">
-                      {cfg.banks.map((b) => (
-                        <button key={b} type="button" className="shop-btn is-ghost" disabled={sending} onClick={() => payByBank(b)}>
-                          {BANK_NAMES[b] ?? b}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-            <div className="shop-lines">
-              {bill.lines.map((l) => (
-                <div key={l.name}><span>{l.name} × {l.qty}</span><span>{baht(l.price * l.qty)}</span></div>
-              ))}
-              {bill.discount > 0 && <div><span>แลกแต้ม ฟรี {bill.freeName}</span><span>−{baht(bill.discount)}</span></div>}
-              <div><span>{verb}{bill.pickupLabel} เวลา {slot}</span><span /></div>
-              {cfg.branch.delivery && <div><span>ส่งที่ {address.trim()}</span><span /></div>}
-            </div>
-            <p className="shop-note">ยกเลิกได้ก่อน {cfg.cutoff} ของวันก่อน{cfg.branch.delivery ? "ส่ง" : "รับของ"} คืนเงินเต็มจำนวน ทักไลน์ของสาขา</p>
-            {error && <p className="shop-err">{error}</p>}
-            <div className="shop-row">
-              <button type="button" className="shop-btn is-ghost" onClick={() => { setBill(null); setStep("menu"); }}>แก้ออร์เดอร์</button>
-              {expired && (
-                <button type="button" className="shop-btn" disabled={sending} onClick={placeOrder}>
-                  {sending ? "กำลังสร้าง…" : "สร้าง QR ใหม่"}
+            <div className={`sf-bar${sum.count ? " is-on" : ""}`}>
+              <div className="sf-bar-in">
+                <span className="sf-basket" ref={basketRef} aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M4 9h16l-1.6 9.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8L4 9Zm4 0 4-5 4 5" /></svg>
+                  {sum.count > 0 && <i key={sum.count}>{sum.count}</i>}
+                </span>
+                <div className="sf-total">
+                  <small>
+                    {sum.count ? `${sum.count} กล่อง${sum.discount ? ` (ฟรี ${sum.freeName})` : ""}` : "ยังไม่ได้เลือก"}
+                  </small>
+                  <b>{baht(shownTotal)}</b>
+                </div>
+                <button type="button" className="sf-cta" disabled={!sum.count || sending || !cfg.pickupLabel} onClick={goPay}>
+                  {!cfg.pickupLabel ? (cfg.opensAt ? `เปิดรับ ${cfg.opensAt}` : "ปิดรับออร์เดอร์") : sending ? "กำลังสร้าง QR…" : "ไปจ่ายเงิน"}
                 </button>
-              )}
-            </div>
-          </section>
-        )}
-
-        {step === "pay" && !bill && (
-          <section className="shop-pay">
-            <h2>สแกนจ่ายด้วยพร้อมเพย์</h2>
-            <div className="shop-amount">{baht(sum.total)}</div>
-            {sum.total > 0 ? (
-              // eslint-disable-next-line @next/next/no-img-element -- PNG จาก route ต้องกดค้างบันทึกได้
-              <img className="shop-qr" src={`/api/shop/qr?amount=${sum.total}`} width={240} height={240} alt={`QR พร้อมเพย์ ${sum.total} บาท`} />
-            ) : (
-              <p>ยอด 0 บาท ไม่ต้องโอน</p>
-            )}
-            <p className="shop-note">สั่งจากมือถือเครื่องเดียวกับที่จะโอน: กดค้างที่ QR → บันทึกรูป → เปิดแอปธนาคาร → สแกนจากรูป</p>
-            <div className="shop-lines">
-              {sum.lines.map((l) => (
-                <div key={l.name}><span>{l.name} × {l.qty}</span><span>{baht(l.price * l.qty)}</span></div>
-              ))}
-              {sum.discount > 0 && <div><span>แลกแต้ม ฟรี {sum.freeName}</span><span>−{baht(sum.discount)}</span></div>}
-              <div><span>{verb}{cfg.pickupLabel} เวลา {slot}</span><span /></div>
-              {cfg.branch.delivery && <div><span>ส่งที่ {address.trim()}</span><span /></div>}
-            </div>
-            <p className="shop-note">ยกเลิกได้ก่อน {cfg.cutoff} ของวันก่อน{cfg.branch.delivery ? "ส่ง" : "รับของ"} คืนเงินเต็มจำนวน ทักไลน์ของสาขา</p>
-            {error && <p className="shop-err">{error}</p>}
-            <div className="shop-row">
-              <button type="button" className="shop-btn is-ghost" onClick={() => setStep("menu")}>แก้ออร์เดอร์</button>
-              <button type="button" className="shop-btn" disabled={sending} onClick={placeOrder}>
-                {sending ? "กำลังส่ง…" : "โอนแล้ว ยืนยันออร์เดอร์"}
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === "done" && placed && (
-          <section className="shop-done">
-            <div className="shop-big">✓ รับออร์เดอร์แล้ว</div>
-            <p>
-              เลขออร์เดอร์ <b>{placed.orderNo}</b>
-              <br />{verb}{placed.pickupLabel} เวลา {placed.slot ?? slot}
-              {placed.code && <><br />รหัสลูกค้าของคุณ <b>{placed.code}</b></>}
-            </p>
-            {placed.points !== undefined ? (
-              <div className="shop-points">
-                ได้ +{placed.earned} แต้ม รวมตอนนี้ <b>{placed.points}</b> แต้ม
-                {placed.points >= 10 && <><br />ครบ 10 แล้ว ครั้งหน้าแลกฟรีได้ 1 กล่อง</>}
               </div>
-            ) : (
-              <p className="shop-note">แต้มเข้าบัญชีแล้ว ดูแต้มได้ตอนเปิดหน้าร้านจากไลน์</p>
-            )}
-            <p className="shop-note">
-              ร้านสรุปออร์เดอร์ตอน {cfg.cutoff} แล้ว{cfg.branch.delivery ? "นำไปส่งตามเวลาที่เลือก" : "เตรียมของให้ตามเวลาที่เลือก"}
-            </p>
-            <button type="button" className="shop-btn is-ghost" onClick={() => setStep("menu")}>สั่งเพิ่ม</button>
-          </section>
-        )}
-      </div>
-
-      {!back && step === "menu" && (
-        <div className="shop-bar">
-          <div className="shop-bar-in">
-            <div className="shop-total">
-              <div className="shop-note">
-                {sum.count ? `${sum.count} กล่อง${sum.discount ? ` (ฟรี ${sum.freeName})` : ""}` : "ยังไม่ได้เลือก"}
-              </div>
-              <b>{baht(sum.total)}</b>
             </div>
-            <button type="button" className="shop-btn" disabled={!sum.count || sending || !cfg.pickupLabel} onClick={goPay}>
-              {!cfg.pickupLabel ? (cfg.opensAt ? `เปิดรับ ${cfg.opensAt}` : "ปิดรับออร์เดอร์") : sending ? "กำลังสร้าง QR…" : "ไปจ่ายเงิน"}
-            </button>
-          </div>
+          </aside>
         </div>
       )}
+
+      {step === "pay" && bill && (
+        <section className="sf-sheet">
+          <h2 className="sf-sheet-h">สแกนจ่ายด้วยพร้อมเพย์</h2>
+          <div className="sf-amount">{baht(bill.total)}</div>
+          {expired ? (
+            <p className="sf-err">QR หมดอายุ หรือการจ่ายไม่สำเร็จ กดสร้าง QR ใหม่ได้เลย</p>
+          ) : qr ? (
+            // eslint-disable-next-line @next/next/no-img-element -- PNG จาก canvas ต้องกดค้างบันทึกได้
+            <img className="sf-qr is-gateway" src={qr} alt={`QR พร้อมเพย์ ${bill.total} บาท`} />
+          ) : (
+            <div className="sf-qr is-gateway is-loading" aria-label="กำลังโหลด QR" />
+          )}
+          {!expired && (
+            <>
+              <p className="sf-wait" role="status"><span className="sf-dot" aria-hidden="true" />รอเงินเข้า… จ่ายแล้วหน้านี้เปลี่ยนเอง</p>
+              {qr.startsWith("data:") && (
+                <a className="sf-btn is-ghost" href={qr} download={`qr-${bill.total}.png`}>บันทึกรูป QR</a>
+              )}
+              <p className="sf-note">สั่งจากมือถือเครื่องเดียวกับที่จะโอน: บันทึกรูป QR → เปิดแอปธนาคาร → สแกนจากรูป แล้วกลับมาหน้านี้</p>
+              {cfg.banks.length > 0 && bill.total >= 20 && (
+                <div className="sf-banks">
+                  <p className="sf-note">หรือกดจ่ายในแอปธนาคารเลย (บนมือถือ)</p>
+                  <div className="sf-bank-grid">
+                    {cfg.banks.map((b) => (
+                      <button key={b} type="button" className="sf-btn is-ghost" disabled={sending} onClick={() => payByBank(b)}>
+                        {BANK_NAMES[b] ?? b}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          <div className="sf-lines is-bill">
+            {bill.lines.map((l) => (
+              <div key={l.name}><span>{l.name} × {l.qty}</span><span>{baht(l.price * l.qty)}</span></div>
+            ))}
+            {bill.discount > 0 && <div><span>แลกแต้ม ฟรี {bill.freeName}</span><span>−{baht(bill.discount)}</span></div>}
+            <div><span>{verb}{bill.pickupLabel} เวลา {slot}</span><span /></div>
+            {cfg.branch.delivery && <div><span>ส่งที่ {address.trim()}</span><span /></div>}
+          </div>
+          <p className="sf-note">ยกเลิกได้ก่อน {cfg.cutoff} ของวันก่อน{cfg.branch.delivery ? "ส่ง" : "รับของ"} คืนเงินเต็มจำนวน ทักไลน์ของสาขา</p>
+          {error && <p className="sf-err" role="alert">{error}</p>}
+          <div className="sf-actions">
+            {expired && (
+              <button type="button" className="sf-btn" disabled={sending} onClick={placeOrder}>
+                {sending ? "กำลังสร้าง…" : "สร้าง QR ใหม่"}
+              </button>
+            )}
+            <button type="button" className="sf-btn is-ghost" onClick={() => { setBill(null); setStep("menu"); }}>แก้ออร์เดอร์</button>
+          </div>
+        </section>
+      )}
+
+      {step === "pay" && !bill && (
+        <section className="sf-sheet">
+          <h2 className="sf-sheet-h">สแกนจ่ายด้วยพร้อมเพย์</h2>
+          <div className="sf-amount">{baht(sum.total)}</div>
+          {sum.total > 0 ? (
+            // eslint-disable-next-line @next/next/no-img-element -- PNG จาก route ต้องกดค้างบันทึกได้
+            <img className="sf-qr" src={`/api/shop/qr?amount=${sum.total}`} width={240} height={240} alt={`QR พร้อมเพย์ ${sum.total} บาท`} />
+          ) : (
+            <p>ยอด 0 บาท ไม่ต้องโอน</p>
+          )}
+          <p className="sf-note">สั่งจากมือถือเครื่องเดียวกับที่จะโอน: กดค้างที่ QR → บันทึกรูป → เปิดแอปธนาคาร → สแกนจากรูป</p>
+          <div className="sf-lines is-bill">
+            {sum.lines.map((l) => (
+              <div key={l.name}><span>{l.name} × {l.qty}</span><span>{baht(l.price * l.qty)}</span></div>
+            ))}
+            {sum.discount > 0 && <div><span>แลกแต้ม ฟรี {sum.freeName}</span><span>−{baht(sum.discount)}</span></div>}
+            <div><span>{verb}{cfg.pickupLabel} เวลา {slot}</span><span /></div>
+            {cfg.branch.delivery && <div><span>ส่งที่ {address.trim()}</span><span /></div>}
+          </div>
+          <p className="sf-note">ยกเลิกได้ก่อน {cfg.cutoff} ของวันก่อน{cfg.branch.delivery ? "ส่ง" : "รับของ"} คืนเงินเต็มจำนวน ทักไลน์ของสาขา</p>
+          {error && <p className="sf-err" role="alert">{error}</p>}
+          <div className="sf-actions">
+            <button type="button" className="sf-btn" disabled={sending} onClick={placeOrder}>
+              {sending ? "กำลังส่ง…" : "โอนแล้ว ยืนยันออร์เดอร์"}
+            </button>
+            <button type="button" className="sf-btn is-ghost" onClick={() => setStep("menu")}>แก้ออร์เดอร์</button>
+          </div>
+        </section>
+      )}
+
+      {step === "done" && placed && (
+        <section className="sf-sheet sf-done">
+          <h2 className="sf-stamp">รับออร์เดอร์แล้ว</h2>
+          <dl className="sf-receipt">
+            <div><dt>เลขออร์เดอร์</dt><dd className="is-big">{placed.orderNo}</dd></div>
+            <div><dt>{verb}ของ</dt><dd>{placed.pickupLabel} เวลา {placed.slot ?? slot}</dd></div>
+            {placed.code && <div><dt>รหัสลูกค้า</dt><dd>{placed.code}</dd></div>}
+          </dl>
+          {placed.points !== undefined ? (
+            <div className="sf-card-points">
+              <div className="sf-points-head">
+                <span>ได้ +{placed.earned} แต้ม</span>
+                <b>รวม {placed.points} แต้ม</b>
+              </div>
+              <div className="sf-stamps" role="img" aria-label={`สะสมแล้ว ${Math.min(placed.points, 10)} จาก 10 แต้ม`}>
+                {Array.from({ length: 10 }, (_, k) => {
+                  const on = Math.min(placed.points ?? 0, 10);
+                  const fresh = k < on && k >= on - (placed.earned ?? 0);
+                  return (
+                    <i
+                      key={k}
+                      className={`${k < on ? "is-on" : ""}${fresh ? " is-new" : ""}`}
+                      style={fresh ? { animationDelay: `${0.75 + (k - (on - (placed.earned ?? 0))) * 0.16}s` } : undefined}
+                    >
+                      {k === 9 && k >= on ? "ฟรี" : ""}
+                    </i>
+                  );
+                })}
+              </div>
+              {placed.points >= 10 && <p className="sf-points-rule">ครบ 10 แล้ว ครั้งหน้าแลกฟรีได้ 1 กล่อง</p>}
+            </div>
+          ) : (
+            <p className="sf-note">แต้มเข้าบัญชีแล้ว ดูแต้มได้ตอนเปิดหน้าร้านจากไลน์</p>
+          )}
+          <p className="sf-note">
+            ร้านสรุปออร์เดอร์ตอน {cfg.cutoff} แล้ว{cfg.branch.delivery ? "นำไปส่งตามเวลาที่เลือก" : "เตรียมของให้ตามเวลาที่เลือก"}
+          </p>
+          <button type="button" className="sf-btn is-ghost" onClick={() => setStep("menu")}>สั่งเพิ่ม</button>
+        </section>
+      )}
+
+      <footer className="sf-legal">
+        <Link href={`/shop/info?from=${cfg.branch.slug}`}>ข้อมูลร้าน ช่องทางติดต่อ และนโยบายคืนเงิน</Link>
+      </footer>
     </main>
   );
 }
