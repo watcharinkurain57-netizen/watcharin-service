@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, authLost } from "./api";
 import { BranchesTab } from "./BranchesTab";
+import { CrowdTab } from "./CrowdTab";
 import { GoogleMark } from "@/components/auth/GoogleMark";
 import { CustomersTab } from "./CustomersTab";
 import { Loading } from "./Loading";
@@ -16,6 +17,7 @@ const TABS = [
   { key: "menu", label: "เมนู" },
   { key: "customers", label: "ลูกค้า" },
   { key: "branches", label: "สาขา" },
+  { key: "crowd", label: "Crowd" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 const TAB_KEY = "shop-admin-tab";
@@ -224,6 +226,7 @@ export function ShopAdmin() {
         {tab === "menu" && <MenuTab />}
         {tab === "customers" && <CustomersTab />}
         {tab === "branches" && <BranchesTab />}
+        {tab === "crowd" && <CrowdTab />}
       </div>
     </main>
   );
