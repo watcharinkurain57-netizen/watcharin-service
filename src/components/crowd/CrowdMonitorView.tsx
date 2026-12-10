@@ -1,16 +1,6 @@
-import { requireWorkspace } from "@/lib/workspace-access";
-import type { Metadata } from "next";
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { ReactNode } from "react";
 
-export const metadata: Metadata = {
-  title: "ระบบเก็บข้อมูล Crowd",
-  robots: { index: false, follow: false },
-};
-
-export const dynamic = "force-dynamic";
-
+/** ตารางสถานะระบบเก็บข้อมูล crowd — ข้อมูลจาก public.crowd_monitor() (0035/0036) */
 type Run = { jobname: string; status: string; start_time: string; end_time: string | null; message: string | null };
 type Err = { at: string; coin: string | null; kind: string | null; status: number | null; message: string | null };
 type Fresh = { coin: string; last_ts: string; last_write: string; writes_24h: number };
@@ -27,64 +17,25 @@ type Hour = {
   fut_large_net_pct: number | null;
   fut_n_large: number | null;
 };
-type Monitor = { generated_at: string; pending: number; runs: Run[]; errors: Err[]; freshness: Fresh[]; hourly: Hour[] };
+export type Monitor = { generated_at: string; pending: number; runs: Run[]; errors: Err[]; freshness: Fresh[]; hourly: Hour[] };
 
 const tz = "Asia/Bangkok";
 const fmtTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("th-TH", { timeZone: tz, dateStyle: "short", timeStyle: "short" }) : "-";
 const num = (v: number | null | undefined, d = 1) => (v == null ? "-" : v.toFixed(d));
 
-/**
- * หน้าตรวจระบบเก็บข้อมูล crowd (retail vs big money) — ของเจ้าของเว็บ
- *
- * ตัวที่กันจริงคือฟังก์ชัน crowd_monitor() ใน 0035 ที่เช็ก is_app_admin()
- * ตรงนี้เช็กซ้ำเพื่อไม่ให้หน้าโผล่มาแล้วค่อยฟ้อง
- */
-export default async function CrowdPage() {
-  requireWorkspace();
-  const supabase = await createSupabaseServerClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/crowd");
-
-  const { data: admin } = await supabase
-    .from("app_admins")
-    .select("user_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (!admin) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-8">
-        <h1 className="text-2xl font-bold">หน้านี้สำหรับเจ้าของเว็บเท่านั้น</h1>
-      </div>
-    );
-  }
-
-  const { data, error } = await supabase.rpc("crowd_monitor", { p_hours: 48 });
-  const m = data as Monitor | null;
-
+export function CrowdMonitorView({ m, error }: { m: Monitor | null; error: string | null }) {
   const lastFire = m?.runs.find((r) => r.jobname === "crowd-fire");
   const lastWrite = m?.freshness.reduce<string | null>((a, f) => (!a || f.last_write > a ? f.last_write : a), null);
-  const staleMin = lastWrite ? Math.round((new Date(m!.generated_at).getTime() - new Date(lastWrite).getTime()) / 60000) : null;
+  const staleMin = m && lastWrite ? Math.round((new Date(m.generated_at).getTime() - new Date(lastWrite).getTime()) / 60000) : null;
   const healthy = !!m && staleMin != null && staleMin < 80 && m.errors.length === 0;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-8">
-      <Link href="/projects/mine" className="text-[0.9rem] font-semibold text-brand-400 hover:underline">
-        ← โปรเจกต์ของฉัน
-      </Link>
-
-      <h1 className="mt-4 text-3xl font-black tracking-tight">ระบบเก็บข้อมูล Crowd</h1>
-      <p className="mt-2 max-w-[62ch] text-[0.92rem] text-ink-muted">
-        ดึงข้อมูลสาธารณะจาก Binance และ Gate.io ทุกชั่วโมง (นาทีที่ 2 UTC) · เวลาในหน้านี้เป็นเวลาไทย
-      </p>
-
+    <>
       {error || !m ? (
         <p role="alert" className="mt-8 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-[0.9rem] text-red-300">
-          อ่านข้อมูลไม่ได้: {error?.message ?? "ไม่มีข้อมูล"}
+          อ่านข้อมูลไม่ได้: {error ?? "ไม่มีข้อมูล"}
         </p>
       ) : (
         <>
@@ -148,7 +99,7 @@ export default async function CrowdPage() {
           </p>
         </>
       )}
-    </div>
+    </>
   );
 }
 
@@ -162,7 +113,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "ok
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-10">
       <h2 className="mb-3 text-lg font-bold">{title}</h2>
