@@ -17,7 +17,7 @@ export function readSiteFeatures(env: Record<string, string | undefined>): SiteF
 }
 
 export const workspacePaths = [
-  "/projects", "/clients", "/requests", "/start", "/login", "/invite", "/auth",
+  "/projects", "/clients", "/requests", "/crowd", "/start", "/login", "/invite", "/auth",
   "/api/cron/meeting-reminders",
 ] as const;
 

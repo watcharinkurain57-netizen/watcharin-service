@@ -112,6 +112,12 @@ export default async function MyProjectsPage() {
             >
               ลูกค้า
             </Link>
+            <Link
+              href="/crowd"
+              className="rounded-full border border-line px-4 py-2 text-[0.9rem] font-bold text-ink-muted transition-colors hover:border-brand-500 hover:text-brand-300"
+            >
+              Crowd data
+            </Link>
           </div>
         )}
       </div>
