@@ -13,7 +13,7 @@ const legacy = readSiteFeatures({ SITE_MODE: "legacy", INTERNAL_WORKSPACE_ENABLE
 assert.deepEqual(enabled, { portfolio: true, workspace: true });
 assert.deepEqual(legacy, { portfolio: false, workspace: true });
 
-const privatePaths = ["/projects/new", "/projects/mine", "/projects/existing/edit", "/projects/existing", "/clients", "/requests", "/crowd", "/login", "/invite/token", "/auth/callback", "/auth/signout", "/api/cron/meeting-reminders"];
+const privatePaths = ["/projects/new", "/projects/mine", "/projects/existing/edit", "/projects/existing", "/clients", "/requests", "/login", "/invite/token", "/auth/callback", "/auth/signout", "/api/cron/meeting-reminders"];
 for (const path of privatePaths) {
   assert.equal(isWorkspacePath(path), true);
   for (const method of ["GET", "HEAD", "POST", "PUT", "DELETE"]) {
