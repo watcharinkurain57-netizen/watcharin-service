@@ -10,8 +10,11 @@ import {
   type ShopBranch,
   type ShopContact,
 } from "@/lib/shop/shop.server";
+import { daysText, slotsText } from "@/lib/shop/format";
 import { shopMetadata, shopViewport } from "../meta";
-import "../shop.css";
+import { Band, Logo } from "../Brand";
+import { kanit } from "../fonts";
+import "../storefront.css";
 
 export const metadata: Metadata = {
   ...shopMetadata,
@@ -25,24 +28,7 @@ export const dynamic = "force-dynamic";
 type Props = { searchParams: Promise<{ from?: string }> };
 type MenuRow = { name: string; description: string; price: number; points: number; redeemable: boolean; available: boolean };
 
-const UPDATED = "15 พฤศจิกายน 2569";
-const DAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
-
-/** [1,2,3,4,5] → "จันทร์-ศุกร์" · [6,0] → "เสาร์-อาทิตย์" (เริ่มนับจากวันจันทร์) */
-function daysText(days: number[]): string {
-  const order = [...new Set(days)].map((d) => (d + 6) % 7).sort((a, b) => a - b);
-  if (!order.length) return "ยังไม่ระบุวัน";
-  if (order.length === 7) return "ทุกวัน";
-  const name = (i: number) => DAY_NAMES[(i + 1) % 7];
-  const inRow = order.every((d, i) => i === 0 || d === order[i - 1] + 1);
-  if (inRow && order.length > 2) return `${name(order[0])}-${name(order[order.length - 1])}`;
-  return order.map(name).join(inRow ? "-" : ", ");
-}
-
-function slotsText(slots: string[]): string {
-  if (!slots.length) return "";
-  return slots.length === 1 ? slots[0] : `${slots[0]}-${slots[slots.length - 1]}`;
-}
+const UPDATED = "15 ธันวาคม 2569";
 
 /** "@463zgiwx" → ลิงก์เพิ่มเพื่อนในไลน์ */
 function lineUrl(id: string): string {
@@ -83,8 +69,12 @@ async function loadShop() {
  */
 export default async function ShopInfoPage({ searchParams }: Props) {
   const { from } = await searchParams;
-  const { shopName, contact, branches, menu } = await loadShop();
-  const back = branches.find((b) => b.slug === branchSlug(from));
+  const { shopName, contact, branches: all, menu } = await loadShop();
+  // ปุ่มย้อนกลับหาสาขาเดิมได้เสมอ แม้สาขานั้นปิดไปแล้ว
+  const back = all.find((b) => b.slug === branchSlug(from));
+  // สาขาที่ปิดรับออร์เดอร์ไม่แสดงในหน้านี้ — ถ้าปิดหมดทุกสาขา แสดงทุกสาขาเหมือนเดิม
+  const open = all.filter((b) => b.accepting);
+  const branches = open.length ? open : all;
   const cutoffs = [...new Set(branches.map(cutoffText))];
   const cutoff = cutoffs.length === 1 ? cutoffs[0] : "เวลาปิดรับของสาขา";
   const delivery = branches.filter((b) => b.delivery);
@@ -92,15 +82,27 @@ export default async function ShopInfoPage({ searchParams }: Props) {
   const banks = gateway && enabledBanks().length > 0;
 
   return (
-    <main id="main-content" className="shop-app">
-      <div className="shop-wrap shop-doc">
-        <a className="shop-link shop-back" href={back ? `/shop/${back.slug}` : "/shop"}>
+    <main id="main-content" className={`sf ${kanit.variable}`}>
+      <header className="sf-hero is-compact">
+        <div className="sf-bands">
+          <Band which="top" />
+          <Band which="bottom" />
+        </div>
+        <div className="sf-hero-in is-solo">
+          <h1 className="sf-title">
+            <span className="sf-sr">{shopName} · ข้อมูลร้านและนโยบาย</span>
+            <Logo />
+          </h1>
+        </div>
+      </header>
+      <div className="sf-doc">
+        <a className="shop-back" href={back ? `/shop/${back.slug}` : "/shop"}>
           ← กลับไปหน้าสั่งอาหาร{back ? ` สาขา${back.name}` : ""}
         </a>
-        <header className="shop-head">
-          <h1>{shopName}</h1>
-          <p className="shop-sub">ข้อมูลร้านและนโยบาย · ปรับปรุงล่าสุด {UPDATED}</p>
-        </header>
+        <div className="sf-doc-head">
+          <h2>ข้อมูลร้านและนโยบาย</h2>
+          <p className="shop-sub">ปรับปรุงล่าสุด {UPDATED}</p>
+        </div>
 
         <section className="shop-section" aria-labelledby="about">
           <h2 id="about">เกี่ยวกับร้าน</h2>
@@ -172,7 +174,11 @@ export default async function ShopInfoPage({ searchParams }: Props) {
           ) : (
             <p className="shop-note">ดูไลน์ของสาขาได้จากนามบัตรของร้าน</p>
           )}
-          <p className="shop-note">ไลน์ทางการของร้านมีเฉพาะบัญชีข้างบนนี้ (บัญชีละสาขา) ทุกบัญชีดูแลโดยเจ้าของร้านคนเดียวกัน</p>
+          <p className="shop-note">
+            {branches.length > 1
+              ? "ไลน์ทางการของร้านมีเฉพาะบัญชีข้างบนนี้ (บัญชีละสาขา) ทุกบัญชีดูแลโดยเจ้าของร้านคนเดียวกัน"
+              : "ไลน์ทางการของร้านที่เปิดรับออร์เดอร์อยู่ตอนนี้คือบัญชีข้างบนนี้ ดูแลโดยเจ้าของร้าน"}
+          </p>
         </section>
 
         {menu.length > 0 && (
@@ -261,7 +267,7 @@ export default async function ShopInfoPage({ searchParams }: Props) {
             <li>
               ร้านคืนเงินผ่านช่องทางที่ชำระมา หรือโอนเข้าพร้อมเพย์/บัญชีที่ลูกค้าแจ้งทางไลน์ ภายใน 7 วันนับจากวันที่ร้านยืนยันการคืนเงิน
             </li>
-            <li>ออร์เดอร์ที่ยกเลิก แต้มที่ได้จากออร์เดอร์นั้นจะถูกหักออก และแต้มที่ใช้แลกจะคืนเข้าบัตร</li>
+            <li>ออร์เดอร์ที่ยกเลิก แต้มที่ได้จากออร์เดอร์นั้นจะถูกหักออก</li>
           </ul>
         </section>
 
@@ -279,8 +285,8 @@ export default async function ShopInfoPage({ searchParams }: Props) {
           <h2 id="points">แต้มสะสม</h2>
           <ul>
             <li>ทุกกล่องได้แต้ม (ส่วนใหญ่ 1 กล่อง = 1 แต้ม เมนูที่ได้มากกว่ามีป้ายบอกในหน้าสั่งอาหาร)</li>
-            <li>ครบ 10 แต้ม แลกฟรีได้ 1 กล่อง ในออร์เดอร์ถัดไป ยกเว้นเซ็ตรวม</li>
-            <li>แต้มผูกกับบัญชีไลน์ของลูกค้า ใช้ได้ทุกสาขา ไม่มีวันหมดอายุระหว่างที่ร้านยังเปิด และแลกเป็นเงินสดไม่ได้</li>
+            <li>ตอนนี้ยังไม่มีการแลกแต้ม ถ้าร้านเปิดให้นำแต้มมาแลกสินค้า จะแจ้งในไลน์ของสาขา</li>
+            <li>แต้มผูกกับบัญชีไลน์ของลูกค้า สะสมรวมกันทุกสาขา ไม่มีวันหมดอายุระหว่างที่ร้านยังเปิด และแลกเป็นเงินสดไม่ได้</li>
           </ul>
         </section>
 

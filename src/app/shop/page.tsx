@@ -1,6 +1,6 @@
 import { shopMetadata, shopViewport } from "./meta";
 import { ShopOrder } from "./ShopOrder";
-import "./shop.css";
+import "./storefront.css";
 
 export const metadata = shopMetadata;
 export const viewport = shopViewport;

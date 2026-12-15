@@ -94,10 +94,7 @@ export function MenuTab() {
         <label>ราคา (บาท)<input type="number" inputMode="numeric" min={1} value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} /></label>
         <label>แต้มต่อกล่อง<input type="number" inputMode="numeric" min={0} value={draft.points} onChange={(e) => setDraft({ ...draft, points: e.target.value })} /></label>
       </div>
-      <label className="shop-check">
-        <input type="checkbox" checked={draft.redeemable} onChange={(e) => setDraft({ ...draft, redeemable: e.target.checked })} />
-        ใช้ 10 แต้มแลกเมนูนี้ฟรีได้
-      </label>
+      {/* ช่อง "ใช้ 10 แต้มแลกเมนูนี้ฟรีได้" เอาออกแล้ว — โปร 10 แถม 1 ปิดอยู่ (ดู REWARD_ON ใน /api/shop/order) ค่า redeemable เดิมยังเก็บไว้ */}
       {m && (
         <div className="adm-photo-row">
           <label className="shop-btn is-ghost adm-file">
@@ -136,7 +133,7 @@ export function MenuTab() {
             </div>
             <div className="adm-menu-info">
               <b>{m.name}</b>
-              <span>{baht(m.price)} · {m.points} แต้ม{m.redeemable ? "" : " · แลกแต้มไม่ได้"}</span>
+              <span>{baht(m.price)} · {m.points} แต้ม</span>
             </div>
             <div className="adm-move">
               <button type="button" aria-label={`เลื่อน ${m.name} ขึ้น`} disabled={busy || k === 0} onClick={() => run(() => api("menu", { method: "PATCH", json: { id: m.id, move: "up" } }))}>↑</button>
