@@ -10,6 +10,7 @@ import {
   shopDb,
   waitingToOpen,
 } from "@/lib/shop/shop.server";
+import { orderLink } from "@/lib/shop/richmenu";
 
 export const runtime = "nodejs";
 /** วันรับของเปลี่ยนตามเวลา และเมนูเปิด/ปิดได้ทุกเมื่อ */
@@ -22,6 +23,8 @@ const NO_STORE = { headers: { "Cache-Control": "no-store" } };
  *
  * ?branch=<slug> มาจากหน้า /shop/<slug> (ปุ่มในไลน์ของสาขา)
  * ไม่ส่ง branch: มีสาขาเดียว = ใช้สาขานั้น · หลายสาขา = ตอบรายชื่อสาขาให้เลือก
+ * สาขาที่ปิดรับออร์เดอร์ (หลังบ้าน > สาขา) ไม่นับ — เหลือสาขาที่เปิดอยู่สาขาเดียว /shop ก็เข้าสาขานั้นเลย
+ * ถ้าปิดหมดทุกสาขา ยังโชว์ทุกสาขาเหมือนเดิม (แต่ละสาขาบอกว่าปิดรับ)
  */
 export async function GET(req: Request) {
   const db = shopDb();
@@ -31,14 +34,17 @@ export async function GET(req: Request) {
   const branches = await readBranches(db);
   if (!branches.length) return closed();
 
+  const open = branches.filter((b) => b.accepting);
+  const listed = open.length ? open : branches;
+
   const slug = branchSlug(new URL(req.url).searchParams.get("branch"));
-  const branch = slug ? branches.find((b) => b.slug === slug) : branches.length === 1 ? branches[0] : undefined;
+  const branch = slug ? branches.find((b) => b.slug === slug) : listed.length === 1 ? listed[0] : undefined;
   if (slug && !branch) return Response.json({ error: "ไม่พบสาขานี้" }, { status: 404 });
   if (!branch) {
     return Response.json(
       {
         shopName: settings.shop_name,
-        branches: branches.map((b) => ({
+        branches: listed.map((b) => ({
           slug: b.slug,
           name: b.name,
           pickupNote: b.pickup_note,
@@ -106,6 +112,10 @@ export async function GET(req: Request) {
       // ปุ่ม "จ่ายผ่านแอปธนาคาร" — ว่าง = มีแต่ QR
       banks: enabledBanks(),
       roundOrders,
+      // สาขานี้ปิดรับ (เช่น ปิดสาขาไปแล้ว แต่ลูกค้ายังกดจากไลน์เก่า) → ชี้ไปสาขาที่ยังเปิด
+      others: branch.accepting
+        ? []
+        : open.map((b) => ({ slug: b.slug, name: b.name, delivery: b.delivery === true, link: orderLink(b) })),
       // LIFF ของสาขา (ดึงชื่อจากไลน์) — ไม่ตั้งที่สาขา ใช้ตัวกลางจาก env ถ้ามี
       liffId: branch.liff_id || process.env.NEXT_PUBLIC_SHOP_LIFF_ID?.trim() || "",
     },

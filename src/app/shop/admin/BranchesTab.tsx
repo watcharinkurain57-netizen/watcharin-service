@@ -95,7 +95,7 @@ function BranchCard({ branch, onSaved }: { branch: Branch; onSaved: (b: Branch) 
       )}
       <div className="adm-actions">
         <button type="button" className={`adm-toggle${b.accepting ? " is-on" : ""}`} aria-pressed={b.accepting} onClick={() => setB({ ...b, accepting: !b.accepting })}>
-          {b.accepting ? "✓ เปิดรับออร์เดอร์" : "ปิดรับชั่วคราว"}
+          {b.accepting ? "✓ เปิดรับออร์เดอร์" : "ปิดรับออร์เดอร์"}
         </button>
         <button type="button" className={`adm-toggle${b.delivery ? " is-on" : ""}`} aria-pressed={b.delivery} onClick={() => setB({ ...b, delivery: !b.delivery })}>
           {b.delivery ? "✓ ส่งถึงที่" : "ลูกค้ามารับเอง"}
@@ -109,6 +109,9 @@ function BranchCard({ branch, onSaved }: { branch: Branch; onSaved: (b: Branch) 
           ? `ออร์เดอร์ที่จ่ายแล้วเด้งเข้าไลน์ทันที และยังสรุปหลังปิดรับ ${cutoffText(b)} เหมือนเดิม · ใช้โควตาไลน์ออร์เดอร์ละ 1 ข้อความ ใกล้หมดจะหยุดแจ้งเอง เก็บไว้ให้สรุปรายวัน`
           : `สรุปออร์เดอร์เข้าไลน์หลังปิดรับ ${cutoffText(b)} วันที่มีคนสั่ง`}
       </p>
+      {!b.accepting && (
+        <p className="adm-muted">สาขาที่ปิดรับไม่โชว์ในหน้าเลือกสาขาและหน้าข้อมูลร้าน ลูกค้าที่กดจากไลน์ของสาขานี้จะเห็นว่าปิดรับ พร้อมปุ่มไปสาขาที่เปิดอยู่</p>
+      )}
       <div className="adm-form">
         <label>
           ปิดรับออร์เดอร์ของวันถัดไปตอน

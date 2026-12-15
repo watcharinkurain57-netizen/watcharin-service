@@ -39,6 +39,8 @@ type Config = {
   banks: string[];
   /** LIFF ของสาขา ไว้ดึงชื่อจากไลน์และจำลูกค้าด้วยบัญชีไลน์ — ว่าง = ลูกค้าพิมพ์ชื่อเอง มือถือจำไว้ */
   liffId: string;
+  /** สาขานี้ปิดรับ → สาขาที่ยังเปิดรับ (link = ปุ่มสั่งอาหารของสาขานั้นในไลน์) */
+  others?: { slug: string; name: string; delivery: boolean; link: string }[];
 };
 /** เปิด /shop เฉย ๆ ตอนมีหลายสาขา — ให้เลือกสาขาก่อน (ปกติลูกค้าเข้าทางปุ่มในไลน์ของสาขาอยู่แล้ว) */
 type Chooser = {
@@ -695,9 +697,22 @@ export function ShopOrder({ branch }: { branch?: string }) {
           </p>
         </>
       ) : (
-        <p className="sf-when is-closed">
-          <span>{cfg.opensAt ? `ยังไม่เปิดรับ เปิดรับออร์เดอร์ ${cfg.opensAt}-${cfg.cutoff}` : "ตอนนี้สาขานี้ปิดรับออร์เดอร์"}</span>
-        </p>
+        <>
+          <p className="sf-when is-closed">
+            <span>{cfg.opensAt ? `ยังไม่เปิดรับ เปิดรับออร์เดอร์ ${cfg.opensAt}-${cfg.cutoff}` : "ตอนนี้สาขานี้ปิดรับออร์เดอร์"}</span>
+          </p>
+          {!cfg.opensAt && cfg.others && cfg.others.length > 0 && (
+            <div className="sf-elsewhere">
+              <small>สั่งได้ที่</small>
+              {cfg.others.map((o) => (
+                <a key={o.slug} href={o.link}>
+                  สาขา{o.name}
+                  <span>{o.delivery ? "ส่งถึงที่" : "รับเอง"}</span>
+                </a>
+              ))}
+            </div>
+          )}
+        </>
       )}
       {(cfg.pickupLabel && cfg.roundOrders >= SHOW_ROUND_FROM) || cfg.branch.openchatUrl ? (
         <div className="sf-slip-foot">

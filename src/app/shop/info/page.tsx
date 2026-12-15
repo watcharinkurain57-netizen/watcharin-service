@@ -69,8 +69,12 @@ async function loadShop() {
  */
 export default async function ShopInfoPage({ searchParams }: Props) {
   const { from } = await searchParams;
-  const { shopName, contact, branches, menu } = await loadShop();
-  const back = branches.find((b) => b.slug === branchSlug(from));
+  const { shopName, contact, branches: all, menu } = await loadShop();
+  // ปุ่มย้อนกลับหาสาขาเดิมได้เสมอ แม้สาขานั้นปิดไปแล้ว
+  const back = all.find((b) => b.slug === branchSlug(from));
+  // สาขาที่ปิดรับออร์เดอร์ไม่แสดงในหน้านี้ — ถ้าปิดหมดทุกสาขา แสดงทุกสาขาเหมือนเดิม
+  const open = all.filter((b) => b.accepting);
+  const branches = open.length ? open : all;
   const cutoffs = [...new Set(branches.map(cutoffText))];
   const cutoff = cutoffs.length === 1 ? cutoffs[0] : "เวลาปิดรับของสาขา";
   const delivery = branches.filter((b) => b.delivery);
@@ -170,7 +174,11 @@ export default async function ShopInfoPage({ searchParams }: Props) {
           ) : (
             <p className="shop-note">ดูไลน์ของสาขาได้จากนามบัตรของร้าน</p>
           )}
-          <p className="shop-note">ไลน์ทางการของร้านมีเฉพาะบัญชีข้างบนนี้ (บัญชีละสาขา) ทุกบัญชีดูแลโดยเจ้าของร้านคนเดียวกัน</p>
+          <p className="shop-note">
+            {branches.length > 1
+              ? "ไลน์ทางการของร้านมีเฉพาะบัญชีข้างบนนี้ (บัญชีละสาขา) ทุกบัญชีดูแลโดยเจ้าของร้านคนเดียวกัน"
+              : "ไลน์ทางการของร้านที่เปิดรับออร์เดอร์อยู่ตอนนี้คือบัญชีข้างบนนี้ ดูแลโดยเจ้าของร้าน"}
+          </p>
         </section>
 
         {menu.length > 0 && (
