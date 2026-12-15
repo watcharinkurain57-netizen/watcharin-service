@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, authLost } from "./api";
 import { BranchesTab } from "./BranchesTab";
+import { ContentTab } from "./ContentTab";
 import { GoogleMark } from "@/components/auth/GoogleMark";
 import { CustomersTab } from "./CustomersTab";
 import { Loading } from "./Loading";
@@ -13,6 +14,7 @@ import { SalesTab } from "./SalesTab";
 const TABS = [
   { key: "orders", label: "ออร์เดอร์" },
   { key: "sales", label: "ยอดขาย" },
+  { key: "content", label: "คอนเทนต์" },
   { key: "menu", label: "เมนู" },
   { key: "customers", label: "ลูกค้า" },
   { key: "branches", label: "สาขา" },
@@ -221,6 +223,7 @@ export function ShopAdmin() {
       <div className="adm-wrap">
         {tab === "orders" && <OrdersTab />}
         {tab === "sales" && <SalesTab />}
+        {tab === "content" && <ContentTab />}
         {tab === "menu" && <MenuTab />}
         {tab === "customers" && <CustomersTab />}
         {tab === "branches" && <BranchesTab />}
