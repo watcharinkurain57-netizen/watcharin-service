@@ -14,6 +14,13 @@ type Body = {
   delivery?: unknown;
 };
 
+/**
+ * โปร "ครบ 10 แต้ม แลกฟรี 1 กล่อง" ปิดอยู่ (C สั่ง 15 ธ.ค. 2569) — ลูกค้าเก็บแต้มอย่างเดียว
+ * ถ้าวันหน้ามีหน้าแลกแต้มเป็นสินค้า จะทำเป็นหน้าแยก ไม่ใช้ช่องทางนี้
+ * ปิดที่เซิร์ฟเวอร์ด้วย เผื่อมือถือที่ยังเปิดหน้าร้านเวอร์ชันเก่าค้างไว้ส่ง useReward มา
+ */
+const REWARD_ON = false;
+
 /** ข้อความสั้น ๆ จากหน้าร้าน (ตัดความยาวไว้ก่อน ฐานข้อมูลเช็กซ้ำอีกที) */
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 
@@ -93,7 +100,7 @@ export async function POST(req: Request) {
     p_nickname: nickname,
     p_slot: slot,
     p_items: items,
-    p_use_reward: body.useReward === true,
+    p_use_reward: REWARD_ON && body.useReward === true,
     p_pending: gateway,
     p_branch: branch,
     p_delivery: readDelivery(body.delivery),

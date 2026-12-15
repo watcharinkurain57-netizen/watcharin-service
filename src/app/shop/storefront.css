@@ -193,7 +193,6 @@ body:has(.sf) { background: #fbf8f0; }
 .sf-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .95rem; }
 .sf-lines li, .sf-lines div { display: flex; justify-content: space-between; gap: 10px; }
 .sf-lines li span:last-child, .sf-lines div span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sf-lines .is-free { color: var(--salmon-ink); }
 .sf-field { display: grid; gap: 4px; }
 .sf-field label { font-weight: 500; font-size: .92rem; }
 .sf input:not([type="checkbox"]), .sf select, .sf textarea {
@@ -213,29 +212,23 @@ body:has(.sf) { background: #fbf8f0; }
   color: var(--teal); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
 }
 .sf-locate { justify-self: start; text-align: left; }
-.sf-check { display: flex; gap: 8px; align-items: center; font-size: .92rem; }
-.sf-check input { width: 20px; height: 20px; accent-color: var(--teal); }
 .sf-err { color: var(--salmon-ink); font-weight: 500; }
 .sf-note { color: var(--muted); font-size: .88rem; }
 
-/* บัตรสะสมแต้ม — ตราประทับ 10 ดวง ดวงที่ 10 คือของฟรี */
+/* แต้มสะสม — ยอดแต้มอย่างเดียว ยังไม่มีโปรแลกของ (วันหน้าถ้ามีหน้าแลกแต้ม จะเป็นหน้าแยก) */
 .sf-card-points {
   background: var(--cream); border: 1.5px dashed var(--mint); border-radius: 16px;
-  padding: 12px 14px; display: grid; gap: 10px; width: 100%;
+  padding: 12px 14px; display: grid; gap: 4px; width: 100%;
 }
 .sf-points-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .9rem; color: var(--muted); }
-.sf-points-head b { color: var(--teal); font-size: 1.05rem; font-weight: 600; }
-.sf-stamps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
-.sf-stamps i {
-  aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--mint);
-  display: grid; place-items: center; font-style: normal; font-size: .62rem; font-weight: 600; color: var(--salmon-ink);
+.sf-points-head b { color: var(--teal); font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sf-earn { font-size: .9rem; color: var(--muted); text-align: left; }
+.sf-earn span {
+  display: inline-block; margin-right: 2px; padding: 0 8px; border-radius: 999px;
+  background: var(--salmon-pill); color: #fff; font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.sf-stamps i.is-on {
-  border-color: var(--salmon); background: var(--salmon);
-  background-image: radial-gradient(circle, transparent 40%, rgb(255 255 255 / .55) 42%, rgb(255 255 255 / .55) 52%, transparent 54%);
-}
-.sf-stamps i:last-child:not(.is-on) { border-color: var(--salmon); border-style: dashed; }
-.sf-points-rule { font-size: .85rem; color: var(--muted); }
+.sf-card-points.is-done { padding: 14px 16px; }
+.sf-card-points.is-done .sf-points-head b { font-size: 1.5rem; }
 
 /* ---------- แถบล่าง (มือถือ) — เขียวเข้ม ปุ่มสีพีช แบบเมนูไลน์ ---------- */
 .sf-bar {
@@ -411,7 +404,8 @@ body:has(.sf) { background: #fbf8f0; }
   .sf-sheet { animation: sf-rise .45s var(--ease-out) both; }
   .sf-stamp { animation: sf-thump .55s cubic-bezier(.2, 1.6, .4, 1) .15s both; }
   .sf-done .sf-receipt { animation: sf-rise .5s var(--ease-out) .45s both; }
-  .sf-stamps i.is-new { animation: sf-ink .45s var(--ease-spring) both; }
+  .sf-earn span { animation: sf-pop .42s var(--ease-spring); }
+  .sf-done .sf-earn span { animation: sf-pop .5s var(--ease-spring) .75s both; }
   .sf-dot, .sf-qr.is-loading { animation: sf-pulse 1.2s ease-in-out infinite; }
 }
 @keyframes sf-print { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -424,7 +418,6 @@ body:has(.sf) { background: #fbf8f0; }
 @keyframes sf-pop { from { transform: scale(.3); } 60% { transform: scale(1.18); } to { transform: scale(1); } }
 @keyframes sf-count { from { transform: translateY(-60%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes sf-thump { from { opacity: 0; transform: rotate(-12deg) scale(2.1); } 70% { opacity: 1; transform: rotate(-5deg) scale(.94); } to { opacity: 1; transform: rotate(-5deg) scale(1); } }
-@keyframes sf-ink { from { transform: scale(1.9) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes sf-pulse { 50% { opacity: .35; } }
 
 /* รูปเมนูที่ลอยไปลงตะกร้า (สร้างด้วย JS ต่อท้าย body จึงอยู่นอก .sf) */

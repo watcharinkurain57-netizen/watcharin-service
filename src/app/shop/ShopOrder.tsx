@@ -81,8 +81,6 @@ type Bill = {
   token: string;
   total: number;
   lines: { name: string; qty: number; price: number }[];
-  discount: number;
-  freeName: string;
   /** วันรับของจริงของออร์เดอร์ (คิดตอนสั่ง) */
   pickupLabel: string;
 };
@@ -145,6 +143,17 @@ function useTween(target: number, ms = 320): number {
     return () => cancelAnimationFrame(raf);
   }, [target, ms]);
   return shown;
+}
+
+/** แต้มรวมหลังสั่งเสร็จ: เริ่มจากยอดเดิม แล้ววิ่งขึ้นไปยอดใหม่หลังตรายางปั๊มลง */
+function PointsTally({ from, to }: { from: number; to: number }) {
+  const [target, setTarget] = useState(from);
+  useEffect(() => {
+    const t = setTimeout(() => setTarget(to), calm() ? 0 : 900);
+    return () => clearTimeout(t);
+  }, [to]);
+  const n = useTween(target, 700);
+  return <span className="sf-tally">{n.toLocaleString("th-TH")}</span>;
 }
 
 /**
@@ -274,7 +283,6 @@ export function ShopOrder({ branch }: { branch?: string }) {
   /** "lat,lng" จากปุ่มใช้ตำแหน่งตอนนี้ (ไม่บังคับ) */
   const [pin, setPin] = useState("");
   const [locating, setLocating] = useState(false);
-  const [useReward, setUseReward] = useState(false);
   const [step, setStep] = useState<"menu" | "pay" | "done">("menu");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -343,19 +351,17 @@ export function ShopOrder({ branch }: { branch?: string }) {
   const points = cfg?.customer?.points ?? 0;
 
   const sum = useMemo(() => {
-    if (!cfg) return { lines: [], sub: 0, discount: 0, freeName: "", total: 0, count: 0 };
+    if (!cfg) return { lines: [], total: 0, count: 0, earn: 0 };
     const lines = cfg.menu
       .filter((m) => cart[m.name])
       .map((m) => ({ ...m, qty: cart[m.name] }));
-    const sub = lines.reduce((s, l) => s + l.price * l.qty, 0);
+    // ไม่มีโปรแลกแต้มแล้ว (ดู REWARD_ON ใน /api/shop/order) — ยอดเท่ากับราคารวมเสมอ
+    const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
     const count = lines.reduce((s, l) => s + l.qty, 0);
-    // แลกฟรีกล่องที่แพงที่สุดที่แลกได้ — ตรงกับ shop_place_order()
-    const best = useReward && points >= 10
-      ? lines.filter((l) => l.redeemable).sort((a, b) => b.price - a.price)[0]
-      : undefined;
-    const discount = best?.price ?? 0;
-    return { lines, sub, discount, freeName: best?.name ?? "", total: sub - discount, count };
-  }, [cfg, cart, useReward, points]);
+    // แต้มที่ออร์เดอร์นี้จะได้ — ตรงกับ shop_place_order() (แต้มต่อกล่องของเมนู × จำนวน)
+    const earn = lines.reduce((s, l) => s + l.points * l.qty, 0);
+    return { lines, total, count, earn };
+  }, [cfg, cart]);
 
   const change = (name: string, delta: number) =>
     setCart((c) => ({ ...c, [name]: Math.min(20, Math.max(0, (c[name] ?? 0) + delta)) }));
@@ -427,7 +433,6 @@ export function ShopOrder({ branch }: { branch?: string }) {
     setBack(null);
     if (window.location.search.includes("paid=")) window.history.replaceState(null, "", window.location.pathname);
     setCart({});
-    setUseReward(false);
     setBill(null);
     setQr("");
     setStep("done");
@@ -452,7 +457,6 @@ export function ShopOrder({ branch }: { branch?: string }) {
           nickname: nick.trim(),
           slot,
           items: sum.lines.map((l) => ({ name: l.name, qty: l.qty })),
-          useReward: sum.discount > 0,
           ...(cfg?.branch.delivery ? { delivery: { address: address.trim(), phone: cleanPhone(phone), map: pin } } : {}),
         }),
       });
@@ -465,8 +469,6 @@ export function ShopOrder({ branch }: { branch?: string }) {
           token: body.token,
           total: body.total,
           lines: sum.lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price })),
-          discount: sum.discount,
-          freeName: sum.freeName,
           pickupLabel: body.pickupLabel,
         });
         setQr("");
@@ -671,7 +673,6 @@ export function ShopOrder({ branch }: { branch?: string }) {
   /** สาขาส่งถึงที่เขียนว่า "ส่ง…" แทน "รับ…" */
   const verb = cfg.branch.delivery ? "ส่ง" : "รับ";
   const onMenu = !back && step === "menu";
-  const stamps = Math.min(points, 10);
 
   const slip = (
     <div className="sf-slip">
@@ -833,9 +834,6 @@ export function ShopOrder({ branch }: { branch?: string }) {
                     {sum.lines.map((l) => (
                       <li key={l.name}><span>{l.name} × {l.qty}</span><span>{baht(l.price * l.qty)}</span></li>
                     ))}
-                    {sum.discount > 0 && (
-                      <li className="is-free"><span>แลกแต้ม ฟรี {sum.freeName}</span><span>−{baht(sum.discount)}</span></li>
-                    )}
                   </ul>
                 ) : (
                   <p className="sf-cart-empty">ยังไม่ได้เลือกเมนู กด &ldquo;เพิ่ม&rdquo; ที่เมนูที่อยากได้</p>
@@ -900,24 +898,16 @@ export function ShopOrder({ branch }: { branch?: string }) {
                   {cfg.slots.map((s) => <option key={s}>{s}</option>)}
                 </select>
               </div>
-              {cfg.customer && (
+              {(cfg.customer || sum.earn > 0) && (
                 <div className="sf-card-points">
                   <div className="sf-points-head">
-                    <span>บัตรสะสมแต้ม · รหัส {cfg.customer.code}</span>
-                    <b>{points} แต้ม</b>
+                    <span>แต้มสะสม{cfg.customer && ` · รหัส ${cfg.customer.code}`}</span>
+                    <b>{points.toLocaleString("th-TH")} แต้ม</b>
                   </div>
-                  <div className="sf-stamps" role="img" aria-label={`สะสมแล้ว ${stamps} จาก 10 แต้ม`}>
-                    {Array.from({ length: 10 }, (_, k) => (
-                      <i key={k} className={k < stamps ? "is-on" : ""}>{k === 9 && k >= stamps ? "ฟรี" : ""}</i>
-                    ))}
-                  </div>
-                  {points >= 10 ? (
-                    <label className="sf-check">
-                      <input type="checkbox" checked={useReward} onChange={(e) => setUseReward(e.target.checked)} />
-                      ใช้ 10 แต้ม แลกฟรี 1 กล่อง (ยกเว้นเซ็ตรวม)
-                    </label>
-                  ) : (
-                    <p className="sf-points-rule">ครบ 10 แต้ม แลกฟรี 1 กล่อง</p>
+                  {sum.earn > 0 && (
+                    <p className="sf-earn">
+                      <span key={sum.earn}>+{sum.earn}</span> แต้ม จากออร์เดอร์นี้
+                    </p>
                   )}
                 </div>
               )}
@@ -932,7 +922,7 @@ export function ShopOrder({ branch }: { branch?: string }) {
                 </span>
                 <div className="sf-total">
                   <small>
-                    {sum.count ? `${sum.count} กล่อง${sum.discount ? ` (ฟรี ${sum.freeName})` : ""}` : "ยังไม่ได้เลือก"}
+                    {sum.count ? `${sum.count} กล่อง` : "ยังไม่ได้เลือก"}
                   </small>
                   <b>{baht(shownTotal)}</b>
                 </div>
@@ -982,7 +972,6 @@ export function ShopOrder({ branch }: { branch?: string }) {
             {bill.lines.map((l) => (
               <div key={l.name}><span>{l.name} × {l.qty}</span><span>{baht(l.price * l.qty)}</span></div>
             ))}
-            {bill.discount > 0 && <div><span>แลกแต้ม ฟรี {bill.freeName}</span><span>−{baht(bill.discount)}</span></div>}
             <div><span>{verb}{bill.pickupLabel} เวลา {slot}</span><span /></div>
             {cfg.branch.delivery && <div><span>ส่งที่ {address.trim()}</span><span /></div>}
           </div>
@@ -1014,7 +1003,6 @@ export function ShopOrder({ branch }: { branch?: string }) {
             {sum.lines.map((l) => (
               <div key={l.name}><span>{l.name} × {l.qty}</span><span>{baht(l.price * l.qty)}</span></div>
             ))}
-            {sum.discount > 0 && <div><span>แลกแต้ม ฟรี {sum.freeName}</span><span>−{baht(sum.discount)}</span></div>}
             <div><span>{verb}{cfg.pickupLabel} เวลา {slot}</span><span /></div>
             {cfg.branch.delivery && <div><span>ส่งที่ {address.trim()}</span><span /></div>}
           </div>
@@ -1038,27 +1026,18 @@ export function ShopOrder({ branch }: { branch?: string }) {
             {placed.code && <div><dt>รหัสลูกค้า</dt><dd>{placed.code}</dd></div>}
           </dl>
           {placed.points !== undefined ? (
-            <div className="sf-card-points">
+            <div className="sf-card-points is-done">
               <div className="sf-points-head">
-                <span>ได้ +{placed.earned} แต้ม</span>
-                <b>รวม {placed.points} แต้ม</b>
+                <span>แต้มสะสมรวม</span>
+                <b>
+                  <PointsTally from={placed.points - (placed.earned ?? 0)} to={placed.points} /> แต้ม
+                </b>
               </div>
-              <div className="sf-stamps" role="img" aria-label={`สะสมแล้ว ${Math.min(placed.points, 10)} จาก 10 แต้ม`}>
-                {Array.from({ length: 10 }, (_, k) => {
-                  const on = Math.min(placed.points ?? 0, 10);
-                  const fresh = k < on && k >= on - (placed.earned ?? 0);
-                  return (
-                    <i
-                      key={k}
-                      className={`${k < on ? "is-on" : ""}${fresh ? " is-new" : ""}`}
-                      style={fresh ? { animationDelay: `${0.75 + (k - (on - (placed.earned ?? 0))) * 0.16}s` } : undefined}
-                    >
-                      {k === 9 && k >= on ? "ฟรี" : ""}
-                    </i>
-                  );
-                })}
-              </div>
-              {placed.points >= 10 && <p className="sf-points-rule">ครบ 10 แล้ว ครั้งหน้าแลกฟรีได้ 1 กล่อง</p>}
+              {(placed.earned ?? 0) > 0 && (
+                <p className="sf-earn">
+                  <span>+{placed.earned}</span> แต้ม จากออร์เดอร์นี้
+                </p>
+              )}
             </div>
           ) : (
             <p className="sf-note">แต้มเข้าบัญชีแล้ว ดูแต้มได้ตอนเปิดหน้าร้านจากไลน์</p>

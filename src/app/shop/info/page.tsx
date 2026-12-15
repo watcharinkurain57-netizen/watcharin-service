@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 type Props = { searchParams: Promise<{ from?: string }> };
 type MenuRow = { name: string; description: string; price: number; points: number; redeemable: boolean; available: boolean };
 
-const UPDATED = "15 พฤศจิกายน 2569";
+const UPDATED = "15 ธันวาคม 2569";
 
 /** "@463zgiwx" → ลิงก์เพิ่มเพื่อนในไลน์ */
 function lineUrl(id: string): string {
@@ -259,7 +259,7 @@ export default async function ShopInfoPage({ searchParams }: Props) {
             <li>
               ร้านคืนเงินผ่านช่องทางที่ชำระมา หรือโอนเข้าพร้อมเพย์/บัญชีที่ลูกค้าแจ้งทางไลน์ ภายใน 7 วันนับจากวันที่ร้านยืนยันการคืนเงิน
             </li>
-            <li>ออร์เดอร์ที่ยกเลิก แต้มที่ได้จากออร์เดอร์นั้นจะถูกหักออก และแต้มที่ใช้แลกจะคืนเข้าบัตร</li>
+            <li>ออร์เดอร์ที่ยกเลิก แต้มที่ได้จากออร์เดอร์นั้นจะถูกหักออก</li>
           </ul>
         </section>
 
@@ -277,8 +277,8 @@ export default async function ShopInfoPage({ searchParams }: Props) {
           <h2 id="points">แต้มสะสม</h2>
           <ul>
             <li>ทุกกล่องได้แต้ม (ส่วนใหญ่ 1 กล่อง = 1 แต้ม เมนูที่ได้มากกว่ามีป้ายบอกในหน้าสั่งอาหาร)</li>
-            <li>ครบ 10 แต้ม แลกฟรีได้ 1 กล่อง ในออร์เดอร์ถัดไป ยกเว้นเซ็ตรวม</li>
-            <li>แต้มผูกกับบัญชีไลน์ของลูกค้า ใช้ได้ทุกสาขา ไม่มีวันหมดอายุระหว่างที่ร้านยังเปิด และแลกเป็นเงินสดไม่ได้</li>
+            <li>ตอนนี้ยังไม่มีการแลกแต้ม ถ้าร้านเปิดให้นำแต้มมาแลกสินค้า จะแจ้งในไลน์ของสาขา</li>
+            <li>แต้มผูกกับบัญชีไลน์ของลูกค้า สะสมรวมกันทุกสาขา ไม่มีวันหมดอายุระหว่างที่ร้านยังเปิด และแลกเป็นเงินสดไม่ได้</li>
           </ul>
         </section>
 
